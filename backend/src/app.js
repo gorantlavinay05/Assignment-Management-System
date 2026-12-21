@@ -1,0 +1,33 @@
+import express from 'express';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import env from './config/env.js';
+import healthRoutes from './routes/healthRoutes.js';
+import authRoutes from './routes/authRoutes.js';
+import groupRoutes from './routes/groupRoutes.js';
+import assignmentRoutes from './routes/assignmentRoutes.js';
+import analyticsRoutes from './routes/analyticsRoutes.js';
+import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
+
+const app = express();
+
+app.use(
+  cors({
+    origin: env.corsOrigin,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    credentials: true,
+  })
+);
+app.use(express.json());
+app.use(cookieParser());
+
+app.use('/api', healthRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/groups', groupRoutes);
+app.use('/api/assignments', assignmentRoutes);
+app.use('/api/analytics', analyticsRoutes);
+
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+export default app;
