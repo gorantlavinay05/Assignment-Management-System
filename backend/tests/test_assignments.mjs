@@ -188,30 +188,54 @@ const run = async () => {
     assert.equal(res.status, 400);
     console.log('PASS 6: Invalid due_date rejected (400)');
 
-    // 7. Invalid OneDrive URL rejected (http:// and non-OneDrive domain)
-    res = await fetch(`${base}/assignments`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
-      body: JSON.stringify({
-        title: 'Bad Link',
-        due_date: dueFuture,
-        onedrive_link: 'http://1drv.ms/insecure',
-        target_type: 'all_students',
-      }),
-    });
-    assert.equal(res.status, 400);
-    res = await fetch(`${base}/assignments`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
-      body: JSON.stringify({
-        title: 'Wrong Domain',
-        due_date: dueFuture,
-        onedrive_link: 'https://evil.example.com/file',
-        target_type: 'all_students',
-      }),
-    });
-    assert.equal(res.status, 400);
-    console.log('PASS 7: Invalid OneDrive URLs rejected (400)');
+    // 7. Resource URL validation: reject HTTP, unsafe protocols, malformed URLs, arbitrary domains; accept Google Drive, Google Docs, OneDrive, SharePoint
+    const rejectedUrls = [
+      'http://1drv.ms/insecure',
+      'http://drive.google.com/file/d/123/view',
+      'javascript:alert(1)',
+      'not-a-valid-url',
+      'https://evil.example.com/file',
+      'https://evilsharepoint.com/site',
+      'https://sharepoint.com/bare-domain',
+    ];
+    for (const badUrl of rejectedUrls) {
+      res = await fetch(`${base}/assignments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({
+          title: 'Bad Link',
+          due_date: dueFuture,
+          onedrive_link: badUrl,
+          target_type: 'all_students',
+        }),
+      });
+      assert.equal(res.status, 400, `Expected 400 for rejected URL: ${badUrl}`);
+    }
+
+    const acceptedUrls = [
+      'https://drive.google.com/file/d/1AbCDefGhIjkLmNoPqRsTuVwXyZ/view?usp=sharing',
+      'https://drive.google.com/drive/folders/1AbCDefGhIjkLmNoPqRsTuVwXyZ?usp=sharing',
+      'https://docs.google.com/document/d/1AbCDefGhIjkLmNoPqRsTuVwXyZ/edit',
+      'https://1drv.ms/f/s!TestAccepted',
+      'https://onedrive.live.com/redir?resid=123',
+      'https://university.sharepoint.com/sites/cs101/Shared%20Documents',
+    ];
+    for (const goodUrl of acceptedUrls) {
+      res = await fetch(`${base}/assignments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({
+          title: 'Provider Link Check',
+          due_date: dueFuture,
+          onedrive_link: goodUrl,
+          target_type: 'all_students',
+        }),
+      });
+      assert.equal(res.status, 201, `Expected 201 for accepted URL: ${goodUrl}`);
+      const created = await res.json();
+      await query('DELETE FROM assignments WHERE id = $1', [created.assignment.id]);
+    }
+    console.log('PASS 7: Accepted Google Drive/Docs, OneDrive, SharePoint & rejected invalid URLs (400/201)');
 
     // 8. Invalid target_type rejected
     res = await fetch(`${base}/assignments`, {

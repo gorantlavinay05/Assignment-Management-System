@@ -6,10 +6,12 @@ const isValidOneDriveUrl = (rawUrl) => {
     if (parsed.protocol !== 'https:') return false;
     const host = parsed.hostname.toLowerCase();
     return (
+      host === 'drive.google.com' ||
+      host === 'docs.google.com' ||
       host === '1drv.ms' ||
       host === 'onedrive.live.com' ||
       host.endsWith('.onedrive.live.com') ||
-      host.endsWith('.sharepoint.com')
+      (host.endsWith('.sharepoint.com') && host.length > '.sharepoint.com'.length)
     );
   } catch {
     return false;
@@ -51,7 +53,7 @@ const validateDueDate = (dueDate) => {
 const validateOneDriveLink = (link) => {
   if (!link || typeof link !== 'string' || !isValidOneDriveUrl(link.trim())) {
     throw new AppError(
-      'Valid HTTPS OneDrive or SharePoint URL is required',
+      'Valid HTTPS Google Drive, Google Docs, OneDrive, or SharePoint URL is required',
       400
     );
   }

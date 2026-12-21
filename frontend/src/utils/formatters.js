@@ -36,10 +36,12 @@ export const isSafeOneDriveUrl = (rawUrl) => {
     if (parsed.protocol !== 'https:') return false;
     const host = parsed.hostname.toLowerCase();
     return (
+      host === 'drive.google.com' ||
+      host === 'docs.google.com' ||
       host === '1drv.ms' ||
       host === 'onedrive.live.com' ||
       host.endsWith('.onedrive.live.com') ||
-      host.endsWith('.sharepoint.com')
+      (host.endsWith('.sharepoint.com') && host.length > '.sharepoint.com'.length)
     );
   } catch {
     return false;

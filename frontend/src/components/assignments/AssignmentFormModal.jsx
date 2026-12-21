@@ -93,7 +93,7 @@ export default function AssignmentFormModal({
     }
     if (!isSafeOneDriveUrl(onedriveLink.trim())) {
       nextErrors.onedrive_link =
-        'Enter a valid HTTPS OneDrive or SharePoint URL (e.g., https://1drv.ms/...)';
+        'Enter a valid HTTPS Google Drive, Google Docs, OneDrive, or SharePoint URL';
     }
     if (targetType === 'specific_groups' && selectedGroupIds.length === 0) {
       nextErrors.group_ids = 'Select at least one group';
@@ -208,13 +208,13 @@ export default function AssignmentFormModal({
         </div>
 
         <Input
-          label="OneDrive / SharePoint Link"
+          label="Resource Link (Google Drive / Google Docs / OneDrive / SharePoint)"
           type="url"
           required
           error={fieldErrors.onedrive_link}
           value={onedriveLink}
           onChange={(e) => setOnedriveLink(e.target.value)}
-          placeholder="https://1drv.ms/f/..."
+          placeholder="https://drive.google.com/... or https://1drv.ms/..."
         />
 
         {targetType === 'specific_groups' && (
