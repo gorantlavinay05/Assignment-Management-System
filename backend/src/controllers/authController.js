@@ -9,13 +9,17 @@ import {
   validateRegisterInput,
 } from '../validators/authValidator.js';
 
-const getCookieOptions = () => ({
-  httpOnly: true,
-  sameSite: 'lax',
-  secure: env.nodeEnv === 'production',
-  path: '/',
-  maxAge: 24 * 60 * 60 * 1000,
-});
+const getCookieOptions = () => {
+  const sameSite = env.auth.cookieSameSite;
+  const secure = env.nodeEnv === 'production' || sameSite === 'none';
+  return {
+    httpOnly: true,
+    sameSite,
+    secure,
+    path: '/',
+    maxAge: 24 * 60 * 60 * 1000,
+  };
+};
 
 export const register = async (req, res, next) => {
   try {
@@ -46,12 +50,8 @@ export const login = async (req, res, next) => {
 };
 
 export const logout = (req, res) => {
-  res.clearCookie(env.auth.cookieName, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: env.nodeEnv === 'production',
-    path: '/',
-  });
+  const { maxAge, ...clearOptions } = getCookieOptions();
+  res.clearCookie(env.auth.cookieName, clearOptions);
   res.status(200).json({
     status: 'ok',
     message: 'Logged out successfully',

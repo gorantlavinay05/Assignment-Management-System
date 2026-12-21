@@ -361,11 +361,11 @@ Template files are provided at `.env.example`, `backend/.env.example`, and `fron
 
 ### `backend/.env` (Non-Docker Local Backend)
 
-Includes `PORT=5000`, `DB_HOST=localhost`, `DB_PORT=5433`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, and the `NODE_ENV` / `CORS_ORIGIN` / `JWT_*` / `BCRYPT_SALT_ROUNDS` / `AUTH_COOKIE_NAME` variables above.
+Includes `PORT=5000`, `DB_HOST=localhost`, `DB_PORT=5433`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSL=false` (or `DATABASE_URL` with `DB_SSL=true` for managed PostgreSQL), `COOKIE_SAME_SITE=lax` (`none` for cross-origin Vercel + Render production), `CORS_ORIGIN` (comma-separated allowed origins), `JWT_SECRET` (minimum 32 characters), `JWT_EXPIRES_IN`, `BCRYPT_SALT_ROUNDS`, and `AUTH_COOKIE_NAME`.
 
 ### `frontend/.env` (Non-Docker Local Frontend)
 
-- `VITE_API_URL=http://localhost:5000/api` (Docker builds pass `VITE_API_URL=/api` for Nginx proxying).
+- `VITE_API_URL=http://localhost:5000/api` (Docker builds pass `VITE_API_URL=/api` for Nginx proxying; Vercel production sets `VITE_API_URL=https://<your-render-service>.onrender.com/api`).
 
 ---
 
@@ -421,6 +421,22 @@ Includes `PORT=5000`, `DB_HOST=localhost`, `DB_PORT=5433`, `DB_NAME`, `DB_USER`,
    npm run dev --prefix backend
    npm run dev --prefix frontend
    ```
+
+---
+
+## Production Deployment (Vercel + Render + Neon)
+
+1. **Neon PostgreSQL:** Provision a database and copy its `DATABASE_URL` (`?sslmode=require`).
+2. **Render (Backend Web Service):**
+   - Root Directory: `.` (repository root, so `database/migrations/` is available)
+   - Build Command: `npm ci --prefix backend`
+   - Start Command: `npm run migrate --prefix backend && npm run start --prefix backend`
+   - Health Check Path: `/api/health`
+   - Env Vars: `NODE_ENV=production`, `DATABASE_URL`, `DB_SSL=true`, `CORS_ORIGIN=https://<your-vercel-app>.vercel.app`, `COOKIE_SAME_SITE=none`, `JWT_SECRET`, `JWT_EXPIRES_IN=1d`, `BCRYPT_SALT_ROUNDS=12`, `AUTH_COOKIE_NAME=joineazy_token`
+   - Initialize the production admin account via Render Shell (`npm run admin:create --prefix backend` with `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`).
+3. **Vercel (Frontend):**
+   - Root Directory: `frontend` (includes `frontend/vercel.json` for SPA routing)
+   - Env Var: `VITE_API_URL=https://<your-render-service>.onrender.com/api`
 
 ---
 

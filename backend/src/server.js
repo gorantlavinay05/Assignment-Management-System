@@ -7,9 +7,10 @@ let server;
 const startServer = async () => {
   try {
     await checkDatabaseHealth();
-    console.log(
-      `Connected to PostgreSQL (${env.db.database} at ${env.db.host}:${env.db.port})`
-    );
+    const dbTarget = env.db.connectionString
+      ? 'via DATABASE_URL'
+      : `${env.db.database} at ${env.db.host}:${env.db.port}`;
+    console.log(`Connected to PostgreSQL (${dbTarget})`);
 
     server = app.listen(env.port, () => {
       console.log(`Joineazy backend running on http://localhost:${env.port}`);
