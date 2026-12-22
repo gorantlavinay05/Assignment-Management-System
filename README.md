@@ -2,10 +2,28 @@
 
 A full-stack institutional web application for managing student groups, assignment distribution, two-step submission confirmations, and completion analytics. Built with React 19, Tailwind CSS v4, Node.js, Express, PostgreSQL 16, and Docker Compose.
 
+- **Live Application (Vercel):** https://joineazy-frontend-one.vercel.app
+- **Backend API Health (Render):** https://joineazy-backend-jgn5.onrender.com/api/health
+- **GitHub Repository:** https://github.com/gorantlavinay05/Assignment-Management-System
+
+---
+
+## Problem Statement & Objectives
+
+Educational institutions often coordinate group assignments across scattered spreadsheets, chat messages, and shared drives, making it difficult to verify who has submitted, track group-level progress, or avoid duplicate counting when students belong to multiple teams.
+
+**Joineazy solves this by providing:**
+- **Role-Separated Portals:** Dedicated workflows for **Admins (Faculty)** and **Students** protected by `HttpOnly` JWT cookies and server-side RBAC.
+- **Self-Service Student Groups:** Students create groups, automatically become leaders, and invite registered teammates by email or institutional Student ID (`student_code`).
+- **Targeted Assignments & Validated Drive Links:** Admins publish assignments to all students or selected groups with HTTPS-only Google Drive, Google Docs, OneDrive, or SharePoint resource links.
+- **Irreversible Two-Step Submission Confirmation:** Students confirm submissions in two explicit steps (`pending_confirm` → `confirmed`) with server-computed on-time/late classification.
+- **Accurate Deduplicated Analytics:** Overview, assignment, group, and student completion metrics computed with SQL `UNION` CTEs so multi-group students are never double-counted.
+
 ---
 
 ## Table of Contents
 
+- [Problem Statement & Objectives](#problem-statement--objectives)
 - [Technology Stack](#technology-stack)
 - [System Architecture](#system-architecture)
 - [Project Structure](#project-structure)
@@ -73,17 +91,21 @@ Joineazy-Assignment-Management/
 │   ├── migrations/          # Ordered SQL migrations (001 through 006)
 │   └── seeds/
 ├── frontend/
+│   ├── public/
+│   │   └── images/          # joineazy-hero.png (landing page asset)
 │   ├── src/
 │   │   ├── api/             # Centralized fetch client & domain API wrappers
 │   │   ├── components/      # Reusable UI primitives, routing guards, domain cards/modals
 │   │   ├── context/         # AuthContext, ThemeContext, ToastContext
 │   │   ├── hooks/           # useAsync, useMotion (count-up, reduced-motion)
 │   │   ├── layouts/         # AuthLayout, DashboardLayout
-│   │   ├── pages/           # auth/, student/, admin/
+│   │   ├── pages/           # LandingPage.jsx, auth/, student/, admin/
 │   │   ├── styles/          # tokens.css (Light & Dark CSS variables)
 │   │   └── utils/           # constants.js, formatters.js, studentData.js
+│   ├── .gitignore
 │   ├── Dockerfile
 │   ├── nginx.conf
+│   ├── vercel.json          # SPA rewrite rules for Vercel
 │   └── package.json
 ├── docker-compose.yml
 ├── .env.example
@@ -190,6 +212,9 @@ erDiagram
 ---
 
 ## Core Workflows
+
+### Public Landing Page (`/`)
+- Serves the dark-navy/electric-blue SaaS landing page ([LandingPage.jsx](frontend/src/pages/LandingPage.jsx)) with **Login** (`/login`), **Get Started** (`/register`), and an automatic **Go to Dashboard** action for authenticated users.
 
 ### Admin Workflows
 - **Analytics Overview (`/admin`)**: KPIs (`total_students_targeted`, `total_assignments`, `groups.length`, `confirmation_percentage`), On-Time/Pending/Late submission health bar, assignment completion list, and group performance.
@@ -426,6 +451,9 @@ Includes `PORT=5000`, `DB_HOST=localhost`, `DB_PORT=5433`, `DB_NAME`, `DB_USER`,
 ---
 
 ## Production Deployment (Vercel + Render + Neon)
+
+- **Live Frontend:** https://joineazy-frontend-one.vercel.app
+- **Live Backend:** https://joineazy-backend-jgn5.onrender.com (Health: `/api/health`)
 
 1. **Neon PostgreSQL:** Provision a database and copy its `DATABASE_URL` (`?sslmode=require`).
 2. **Render (Backend Web Service):**
