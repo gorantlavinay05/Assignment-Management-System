@@ -11,6 +11,7 @@ import PublicOnlyRoute from './components/routing/PublicOnlyRoute.jsx';
 import RoleRoute from './components/routing/RoleRoute.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
 import RegisterPage from './pages/auth/RegisterPage.jsx';
+import LandingPage from './pages/LandingPage.jsx';
 import StudentDashboardPage from './pages/student/StudentDashboardPage.jsx';
 import StudentAssignmentsPage from './pages/student/StudentAssignmentsPage.jsx';
 import StudentAssignmentDetailPage from './pages/student/StudentAssignmentDetailPage.jsx';
@@ -71,8 +72,8 @@ export default function App() {
             </Route>
           </Route>
 
-          <Route path="/" element={<Navigate to="/login" replace />} />
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="/" element={<LandingPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </AuthProvider>
         </ToastProvider>
