@@ -16,6 +16,7 @@ A full-stack institutional web application for managing student groups, assignme
 - [Environment Variables](#environment-variables)
 - [Getting Started (Docker Compose)](#getting-started-docker-compose)
 - [Local Development Setup (Without Docker)](#local-development-setup-without-docker)
+- [Production Deployment (Vercel + Render + Neon)](#production-deployment-vercel--render--neon)
 - [Testing & Verification](#testing--verification)
 - [Technical Decisions & Trade-Offs](#technical-decisions--trade-offs)
 
@@ -180,11 +181,11 @@ erDiagram
 
 ## Authentication & Security Architecture
 
-- **HttpOnly Cookie JWT Transport**: Upon `POST /api/auth/login`, the backend signs a JWT (`sub: user.id`, `role: user.role`) and sets an `HttpOnly`, `SameSite=Lax` cookie (`joineazy_token`; `Secure` when `NODE_ENV=production`). Tokens are never stored in `localStorage`.
+- **HttpOnly Cookie JWT Transport**: Upon `POST /api/auth/login`, the backend signs a JWT (`sub: user.id`, `role: user.role`) and sets an `HttpOnly` cookie (`joineazy_token`): `SameSite=Lax` for local development, and `SameSite=None; Secure` in cross-origin production (configured via `COOKIE_SAME_SITE=none` when `NODE_ENV=production`). Tokens are never stored in `localStorage`.
 - **Role Isolation**: Public registration (`POST /api/auth/register`) always assigns `role = 'student'` regardless of client input. Admin accounts are provisioned exclusively via CLI (`npm run admin:create`).
 - **Password Security**: Passwords require 8–128 characters with at least one letter and one number, hashed with `bcryptjs` (`BCRYPT_SALT_ROUNDS`, default `12`). Unknown login emails execute a dummy bcrypt comparison to reduce timing differences and return a generic `401 Invalid email or password`.
 - **Rate Limiting & CORS**: `POST /api/auth/login` is protected by `express-rate-limit` (10 requests per 15-minute window). CORS allows `CORS_ORIGIN` with `credentials: true`.
-- **Input & SQL Safety**: All queries use parameterized `$1, $2, ...` placeholders; route IDs are validated as positive integers; emails are trimmed/lowercased; `student_code` values are trimmed/uppercased; OneDrive links are restricted to `https://` on `1drv.ms`, `onedrive.live.com`, `*.onedrive.live.com`, or `*.sharepoint.com`.
+- **Input & SQL Safety**: All queries use parameterized `$1, $2, ...` placeholders; route IDs are validated as positive integers; emails are trimmed/lowercased; `student_code` values are trimmed/uppercased; assignment resource links are restricted to `https://` on `drive.google.com`, `docs.google.com`, `1drv.ms`, `onedrive.live.com`, `*.onedrive.live.com`, or genuine `*.sharepoint.com` subdomains.
 
 ---
 
@@ -436,6 +437,9 @@ Includes `PORT=5000`, `DB_HOST=localhost`, `DB_PORT=5433`, `DB_NAME`, `DB_USER`,
    - Initialize the production admin account via Render Shell (`npm run admin:create --prefix backend` with `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`).
 3. **Vercel (Frontend):**
    - Root Directory: `frontend` (includes `frontend/vercel.json` for SPA routing)
+   - Install Command: `npm install`
+   - Build Command: `npm run build`
+   - Output Directory: `dist`
    - Env Var: `VITE_API_URL=https://<your-render-service>.onrender.com/api`
 
 ---
@@ -459,7 +463,7 @@ node backend/tests/test_submissions_analytics.mjs
 - **Assignment Management Suite (`backend/tests/test_assignments.mjs`):** 24/24 test cases passed (creation, targeting, updates, rollback, SQLi, role checks).
 - **Auth, Group & Student Workflow Suites:** Verified registration/login/logout, JWT expiry, rate limiting, HttpOnly cookies, group leader rules, concurrent member/confirmation handling, and two-step submission confirmation.
 - **Live Browser E2E & Responsive QA:** Verified Admin and Student portals across `1440px`, `768px`, and `375px` viewports, Dark/Light mode persistence, `Ctrl+K` / `Cmd+K` Command Palette role isolation, `prefers-reduced-motion: reduce`, and `0` console/page/network errors.
-- **Note on `test_submissions_analytics.mjs`:** Expects an empty `users` table when asserting global `total_students_targeted`; if manual test accounts already exist in `joineazy_db`, the count will include those existing students.
+- **Isolation in `test_submissions_analytics.mjs`:** Uses baseline-relative assertions captured before test setup, so it runs repeatably without requiring an empty `users` table and preserves existing user records.
 
 ---
 
