@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowUpRight,
+  BookOpen,
   CheckCircle2,
   ClipboardList,
   Clock,
   Users,
 } from 'lucide-react';
+import { courseApi } from '../../api/courseApi.js';
 import { groupApi } from '../../api/groupApi.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import {
@@ -23,6 +25,7 @@ import {
   Card,
   EmptyState,
   InteractiveCard,
+  ProgressRing,
   Skeleton,
 } from '../../components/ui/index.js';
 import TimelinessBadge from '../../components/submissions/TimelinessBadge.jsx';
@@ -31,6 +34,7 @@ export default function StudentDashboardPage() {
   const { user } = useAuth();
   const [assignments, setAssignments] = useState([]);
   const [groups, setGroups] = useState([]);
+  const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -38,12 +42,14 @@ export default function StudentDashboardPage() {
     setLoading(true);
     setError('');
     try {
-      const [asgnList, groupRes] = await Promise.all([
+      const [asgnList, groupRes, courseRes] = await Promise.all([
         fetchAssignmentsWithConfirmations(),
         groupApi.list(),
+        courseApi.list(),
       ]);
       setAssignments(asgnList);
       setGroups(groupRes.groups || []);
+      setCourses(courseRes.courses || []);
     } catch (err) {
       setError(err?.message || 'Failed to load dashboard data');
     } finally {
@@ -60,6 +66,10 @@ export default function StudentDashboardPage() {
     (a) => a.confirmation?.status === 'confirmed'
   ).length;
   const pendingCount = totalAssignments - confirmedCount;
+  const completionPct =
+    totalAssignments > 0
+      ? Math.round((confirmedCount / totalAssignments) * 100)
+      : 0;
   const lateCount = assignments.filter(
     (a) => a.confirmation?.status === 'confirmed' && a.confirmation?.is_late
   ).length;
@@ -157,15 +167,80 @@ export default function StudentDashboardPage() {
                   </>
                 )}
               </div>
-              <div
-                className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${stat.tone}`}
-              >
-                <Icon className="w-4 h-4" aria-hidden="true" />
-              </div>
+              {stat.label === 'Confirmed' && !loading ? (
+                <ProgressRing
+                  value={completionPct}
+                  size={48}
+                  strokeWidth={4}
+                  tone="success"
+                  label="Assignment completion rate"
+                />
+              ) : (
+                <div
+                  className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${stat.tone}`}
+                >
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                </div>
+              )}
             </InteractiveCard>
           );
         })}
       </div>
+
+      {/* Enrolled Courses */}
+      <Card
+        title="Enrolled Courses"
+        subtitle="Select a course to view its details and assignments"
+      >
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <Skeleton className="h-28 w-full" />
+            <Skeleton className="h-28 w-full" />
+            <Skeleton className="h-28 w-full" />
+          </div>
+        ) : courses.length === 0 ? (
+          <EmptyState
+            icon={BookOpen}
+            title="No enrolled courses"
+            description="Courses you are enrolled in will appear here once assigned by your professor."
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {courses.map((course) => (
+              <Link
+                key={course.id}
+                to={`/student/courses/${course.id}`}
+                className="group rounded-xl border border-border-subtle bg-elevated/40 p-4 hover:border-primary/70 hover:bg-hover transition-colors flex flex-col justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge tone="brand">{course.code}</Badge>
+                    <ArrowUpRight
+                      className="w-4 h-4 text-ink-muted group-hover:text-ink transition-colors"
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <h3 className="font-display text-sm font-semibold text-ink group-hover:underline decoration-primary decoration-2 underline-offset-4">
+                    {course.title}
+                  </h3>
+                  {course.description && (
+                    <p className="text-xs text-ink-muted line-clamp-2">
+                      {course.description}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center justify-between text-xs text-ink-muted pt-2 border-t border-border-subtle">
+                  <span className="truncate">{course.professor_name}</span>
+                  <span className="font-medium text-ink shrink-0">
+                    {course.assignments_count || 0} assignment
+                    {course.assignments_count === 1 ? '' : 's'}
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Upcoming Due Dates */}

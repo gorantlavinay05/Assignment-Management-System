@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Calendar, ExternalLink, Users } from 'lucide-react';
 import { assignmentApi } from '../../api/assignmentApi.js';
 import { submissionApi } from '../../api/submissionApi.js';
+import { useToast } from '../../context/ToastContext.jsx';
 import { TARGET_TYPE_LABELS } from '../../utils/constants.js';
 import {
   formatDateTime,
@@ -20,11 +21,14 @@ import GroupProgressBar from '../../components/submissions/GroupProgressBar.jsx'
 
 export default function StudentAssignmentDetailPage() {
   const { id } = useParams();
+  const { showToast } = useToast();
   const [assignment, setAssignment] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
   const [groupProgress, setGroupProgress] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [ackError, setAckError] = useState('');
+  const [acknowledgingGroupId, setAcknowledgingGroupId] = useState(null);
 
   const loadDetail = useCallback(async () => {
     setLoading(true);
@@ -52,6 +56,24 @@ export default function StudentAssignmentDetailPage() {
     const confRes = await submissionApi.getStatus(id);
     setConfirmation(confRes.confirmation);
     setGroupProgress(confRes.group_progress || []);
+  };
+
+  const handleAcknowledgeGroup = async (groupId) => {
+    setAckError('');
+    setAcknowledgingGroupId(groupId);
+    try {
+      await submissionApi.acknowledgeGroup(id, groupId);
+      showToast({
+        title: 'Group submission acknowledged',
+        description: 'All group members now reflect the acknowledged status.',
+        variant: 'success',
+      });
+      await refreshConfirmation();
+    } catch (err) {
+      setAckError(err?.message || 'Unable to acknowledge group submission');
+    } finally {
+      setAcknowledgingGroupId(null);
+    }
   };
 
   if (loading) {
@@ -121,14 +143,14 @@ export default function StudentAssignmentDetailPage() {
                 href={assignment.onedrive_link}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-primary-fg text-sm font-semibold hover:bg-primary-hover transition-colors shadow-xs"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary-hover transition-colors shadow-xs"
               >
-                Open OneDrive Submission Folder
+                Open Assignment Resource Link
                 <ExternalLink className="w-4 h-4" aria-hidden="true" />
               </a>
             ) : (
               <Alert variant="warning">
-                The attached resource link could not be verified as a valid HTTPS OneDrive/SharePoint URL.
+                The attached resource link could not be verified as a valid HTTPS Google Drive, Google Docs, OneDrive, or SharePoint URL.
               </Alert>
             )}
           </div>
@@ -147,8 +169,14 @@ export default function StudentAssignmentDetailPage() {
           subtitle="Live confirmation progress for your groups on this assignment"
         >
           <div className="space-y-4">
+            {ackError && <Alert variant="error">{ackError}</Alert>}
             {groupProgress.map((grp) => (
-              <GroupProgressBar key={grp.group_id} group={grp} />
+              <GroupProgressBar
+                key={grp.group_id}
+                group={grp}
+                onAcknowledge={handleAcknowledgeGroup}
+                acknowledgingGroupId={acknowledgingGroupId}
+              />
             ))}
           </div>
         </Card>

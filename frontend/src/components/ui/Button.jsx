@@ -1,12 +1,13 @@
 import { useRef } from 'react';
+import { Check } from 'lucide-react';
 import { useInteractiveMotionAllowed } from '../../hooks/useMotion.js';
 import Spinner from './Spinner.jsx';
 
 const VARIANT_CLASSES = {
   primary:
-    'bg-primary text-primary-fg hover:bg-primary-hover focus-visible:ring-primary border-primary shadow-xs font-semibold',
+    'bg-primary text-white hover:bg-primary-hover hover:shadow-[0_0_16px_-3px_rgba(139,92,246,0.45)] disabled:hover:shadow-none focus-visible:ring-primary border-primary/90 shadow-xs font-semibold',
   secondary:
-    'bg-surface text-ink border-border-subtle hover:bg-hover focus-visible:ring-primary shadow-xs',
+    'bg-elevated text-silver border-border-subtle hover:text-ink hover:bg-hover hover:border-silver/30 focus-visible:ring-primary shadow-[inset_0_1px_0_rgba(201,205,213,0.05)]',
   danger:
     'bg-danger text-white hover:opacity-90 focus-visible:ring-danger border-danger shadow-xs',
   ghost:
@@ -25,6 +26,7 @@ export default function Button({
   variant = 'primary',
   size = 'md',
   loading = false,
+  status = 'idle',
   disabled = false,
   magnetic = true,
   className = '',
@@ -32,7 +34,9 @@ export default function Button({
   onMouseLeave,
   ...props
 }) {
-  const isDisabled = disabled || loading;
+  const isLoading = loading || status === 'loading';
+  const isSuccess = !isLoading && status === 'success';
+  const isDisabled = disabled || isLoading;
   const allowed = useInteractiveMotionAllowed();
   const btnRef = useRef(null);
 
@@ -59,12 +63,20 @@ export default function Button({
       disabled={isDisabled}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className={`inline-flex items-center justify-center font-medium rounded-lg border transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 ease-out active:translate-y-[0.5px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-50 disabled:cursor-not-allowed disabled:active:translate-y-0 ${
+      className={`inline-flex items-center justify-center font-medium rounded-lg border transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-200 ease-out active:scale-[0.985] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 ${
         VARIANT_CLASSES[variant] || VARIANT_CLASSES.primary
       } ${SIZE_CLASSES[size] || SIZE_CLASSES.md} ${className}`}
       {...props}
     >
-      {loading && <Spinner size="sm" />}
+      {isLoading && <Spinner size="sm" />}
+      {isSuccess && (
+        <Check
+          className={`w-4 h-4 shrink-0 animate-check-pop ${
+            variant === 'primary' || variant === 'danger' ? 'text-white' : 'text-success'
+          }`}
+          aria-hidden="true"
+        />
+      )}
       {children}
     </button>
   );

@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
 import { analyticsApi } from '../../api/analyticsApi.js';
 import { formatPercentage } from '../../utils/formatters.js';
 import {
   Alert,
   Badge,
   DataTable,
-  Input,
+  SearchInput,
   Select,
 } from '../../components/ui/index.js';
 
@@ -141,19 +140,12 @@ export default function AdminStudentsPage() {
         </div>
 
         <div className="flex flex-col sm:flex-row gap-2.5">
-          <div className="relative sm:w-64">
-            <Search
-              className="w-4 h-4 text-ink-muted absolute left-3 top-3 pointer-events-none"
-              aria-hidden="true"
-            />
-            <Input
-              aria-label="Search students"
-              placeholder="Search name, email, ID..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9"
-            />
-          </div>
+          <SearchInput
+            aria-label="Search students"
+            placeholder="Search name, email, ID..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
           <Select
             aria-label="Filter students"
             value={statusFilter}

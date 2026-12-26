@@ -23,11 +23,11 @@ const getInitialTheme = () => {
     } catch {
       // Ignore storage errors
     }
-    if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+    if (window.matchMedia?.('(prefers-color-scheme: light)').matches) {
       return 'dark';
     }
   }
-  return 'light';
+  return 'dark';
 };
 
 export function ThemeProvider({ children }) {

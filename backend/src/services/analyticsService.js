@@ -11,6 +11,13 @@ export const getOverviewAnalytics = async () => {
       FROM assignments a
       JOIN users u ON u.role = 'student'
       WHERE a.target_type = 'all_students'
+        AND (
+          a.course_id IS NULL
+          OR EXISTS (
+            SELECT 1 FROM course_enrollments ce
+            WHERE ce.course_id = a.course_id AND ce.student_id = u.id
+          )
+        )
       UNION
       SELECT a.id AS assignment_id, a.due_date, gm.user_id AS student_id
       FROM assignments a
@@ -18,6 +25,13 @@ export const getOverviewAnalytics = async () => {
       JOIN group_members gm ON gm.group_id = at.group_id
       JOIN users u ON u.id = gm.user_id AND u.role = 'student'
       WHERE a.target_type = 'specific_groups'
+        AND (
+          a.course_id IS NULL
+          OR EXISTS (
+            SELECT 1 FROM course_enrollments ce
+            WHERE ce.course_id = a.course_id AND ce.student_id = u.id
+          )
+        )
     )
     SELECT
       (SELECT COUNT(*)::int FROM assignments) AS total_assignments,
@@ -49,6 +63,13 @@ export const getAssignmentAnalyticsList = async () => {
       FROM assignments a
       JOIN users u ON u.role = 'student'
       WHERE a.target_type = 'all_students'
+        AND (
+          a.course_id IS NULL
+          OR EXISTS (
+            SELECT 1 FROM course_enrollments ce
+            WHERE ce.course_id = a.course_id AND ce.student_id = u.id
+          )
+        )
       UNION
       SELECT a.id AS assignment_id, gm.user_id AS student_id
       FROM assignments a
@@ -56,6 +77,13 @@ export const getAssignmentAnalyticsList = async () => {
       JOIN group_members gm ON gm.group_id = at.group_id
       JOIN users u ON u.id = gm.user_id AND u.role = 'student'
       WHERE a.target_type = 'specific_groups'
+        AND (
+          a.course_id IS NULL
+          OR EXISTS (
+            SELECT 1 FROM course_enrollments ce
+            WHERE ce.course_id = a.course_id AND ce.student_id = u.id
+          )
+        )
     )
     SELECT
       a.id AS assignment_id,
@@ -86,7 +114,7 @@ export const getAssignmentAnalyticsList = async () => {
 
 export const getAssignmentAnalyticsDetail = async (assignmentId) => {
   const assignmentRes = await query(
-    `SELECT id, title, description, due_date, onedrive_link, target_type, created_at
+    `SELECT id, title, description, due_date, onedrive_link, target_type, course_id, created_at
      FROM assignments
      WHERE id = $1`,
     [assignmentId]
@@ -103,6 +131,13 @@ export const getAssignmentAnalyticsDetail = async (assignmentId) => {
       FROM users u
       WHERE u.role = 'student'
         AND (
+          $4::int IS NULL
+          OR EXISTS (
+            SELECT 1 FROM course_enrollments ce
+            WHERE ce.course_id = $4::int AND ce.student_id = u.id
+          )
+        )
+        AND (
           $2::varchar = 'all_students'
           OR EXISTS (
             SELECT 1
@@ -116,29 +151,70 @@ export const getAssignmentAnalyticsDetail = async (assignmentId) => {
            ts.name,
            ts.email,
            ts.student_code,
-           COALESCE(sc.status, 'not_started') AS status,
+           CASE
+             WHEN sc.status = 'confirmed' THEN 'confirmed'
+             WHEN EXISTS (
+               SELECT 1
+               FROM assignment_targets at
+               JOIN group_members gm ON gm.group_id = at.group_id
+               JOIN group_submission_acknowledgments gsa
+                 ON gsa.assignment_id = $1 AND gsa.group_id = at.group_id
+               WHERE at.assignment_id = $1 AND gm.user_id = ts.id
+             ) THEN 'confirmed'
+             ELSE COALESCE(sc.status, 'not_started')
+           END AS status,
            sc.step1_initiated_at,
-           sc.confirmed_at,
+           COALESCE(
+             sc.confirmed_at,
+             (
+               SELECT MIN(gsa.acknowledged_at)
+               FROM assignment_targets at
+               JOIN group_members gm ON gm.group_id = at.group_id
+               JOIN group_submission_acknowledgments gsa
+                 ON gsa.assignment_id = $1 AND gsa.group_id = at.group_id
+               WHERE at.assignment_id = $1 AND gm.user_id = ts.id
+             )
+           ) AS confirmed_at,
            CASE
              WHEN sc.status = 'confirmed' AND sc.confirmed_at > $3::timestamptz THEN true
+             WHEN sc.status IS DISTINCT FROM 'confirmed' AND EXISTS (
+               SELECT 1
+               FROM assignment_targets at
+               JOIN group_members gm ON gm.group_id = at.group_id
+               JOIN group_submission_acknowledgments gsa
+                 ON gsa.assignment_id = $1 AND gsa.group_id = at.group_id
+               WHERE at.assignment_id = $1 AND gm.user_id = ts.id AND gsa.acknowledged_at > $3::timestamptz
+             ) THEN true
              ELSE false
            END AS is_late
     FROM targeted_students ts
     LEFT JOIN submission_confirmations sc
       ON sc.assignment_id = $1 AND sc.student_id = ts.id
     ORDER BY ts.name ASC`,
-    [assignmentId, assignment.target_type, assignment.due_date]
+    [assignmentId, assignment.target_type, assignment.due_date, assignment.course_id]
   );
 
   const groupsRes = await query(
     `SELECT g.id AS group_id,
             g.name AS group_name,
+            BOOL_OR(gsa.id IS NOT NULL) AS acknowledged,
+            MAX(gsa.acknowledged_at) AS acknowledged_at,
             COUNT(DISTINCT gm.user_id)::int AS member_count,
-            COUNT(DISTINCT CASE WHEN sc.status = 'confirmed' THEN gm.user_id END)::int AS confirmed_count,
-            COUNT(DISTINCT CASE WHEN sc.status = 'confirmed' AND sc.confirmed_at <= $3::timestamptz THEN gm.user_id END)::int AS on_time_count,
-            COUNT(DISTINCT CASE WHEN sc.status = 'confirmed' AND sc.confirmed_at > $3::timestamptz THEN gm.user_id END)::int AS late_count
+            COUNT(DISTINCT CASE WHEN sc.status = 'confirmed' OR gsa.id IS NOT NULL THEN gm.user_id END)::int AS confirmed_count,
+            COUNT(DISTINCT CASE
+              WHEN (sc.status = 'confirmed' AND sc.confirmed_at <= $3::timestamptz)
+                OR (sc.status IS DISTINCT FROM 'confirmed' AND gsa.id IS NOT NULL AND gsa.acknowledged_at <= $3::timestamptz)
+              THEN gm.user_id
+            END)::int AS on_time_count,
+            COUNT(DISTINCT CASE
+              WHEN (sc.status = 'confirmed' AND sc.confirmed_at > $3::timestamptz)
+                OR (sc.status IS DISTINCT FROM 'confirmed' AND gsa.id IS NOT NULL AND gsa.acknowledged_at > $3::timestamptz)
+              THEN gm.user_id
+            END)::int AS late_count
      FROM groups g
      LEFT JOIN group_members gm ON gm.group_id = g.id
+     LEFT JOIN group_submission_acknowledgments gsa
+       ON gsa.assignment_id = $1 AND gsa.group_id = g.id
      LEFT JOIN submission_confirmations sc
        ON sc.assignment_id = $1 AND sc.student_id = gm.user_id
      WHERE $2::varchar = 'all_students'
@@ -223,6 +299,13 @@ export const getStudentAnalytics = async () => {
       FROM assignments a
       JOIN users u ON u.role = 'student'
       WHERE a.target_type = 'all_students'
+        AND (
+          a.course_id IS NULL
+          OR EXISTS (
+            SELECT 1 FROM course_enrollments ce
+            WHERE ce.course_id = a.course_id AND ce.student_id = u.id
+          )
+        )
       UNION
       SELECT a.id AS assignment_id, a.due_date, gm.user_id AS student_id
       FROM assignments a
@@ -230,6 +313,13 @@ export const getStudentAnalytics = async () => {
       JOIN group_members gm ON gm.group_id = at.group_id
       JOIN users u ON u.id = gm.user_id AND u.role = 'student'
       WHERE a.target_type = 'specific_groups'
+        AND (
+          a.course_id IS NULL
+          OR EXISTS (
+            SELECT 1 FROM course_enrollments ce
+            WHERE ce.course_id = a.course_id AND ce.student_id = u.id
+          )
+        )
     )
     SELECT
       u.id AS student_id,

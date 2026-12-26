@@ -8,16 +8,30 @@ export default function ThemeToggle({ className = '' }) {
   return (
     <button
       type="button"
+      role="switch"
+      aria-checked={isDark}
       onClick={toggleTheme}
       aria-label={label}
       title={label}
-      className={`inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border-subtle bg-surface text-ink-muted hover:text-ink hover:bg-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${className}`}
+      className={`relative inline-flex items-center w-12 h-7 rounded-full border p-0.5 transition-colors duration-200 ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${
+        isDark
+          ? 'bg-primary/25 border-primary/50'
+          : 'bg-elevated border-border-subtle'
+      } ${className}`}
     >
-      {isDark ? (
-        <Sun className="w-4 h-4 text-primary" aria-hidden="true" />
-      ) : (
-        <Moon className="w-4 h-4" aria-hidden="true" />
-      )}
+      <span
+        className={`flex items-center justify-center w-5.5 h-5.5 rounded-full shadow-xs transition-transform duration-200 ease-out ${
+          isDark
+            ? 'translate-x-5 bg-primary text-white'
+            : 'translate-x-0 bg-silver/90 text-canvas'
+        }`}
+      >
+        {isDark ? (
+          <Moon className="w-3 h-3" aria-hidden="true" />
+        ) : (
+          <Sun className="w-3 h-3" aria-hidden="true" />
+        )}
+      </span>
     </button>
   );
 }

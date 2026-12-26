@@ -1,4 +1,5 @@
 import {
+  acknowledgeGroupSubmission,
   confirmSubmission,
   getStudentConfirmationStatus,
   startConfirmation,
@@ -50,6 +51,24 @@ export const getStatus = async (req, res, next) => {
     res.status(200).json({
       status: 'ok',
       ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const acknowledgeGroup = async (req, res, next) => {
+  try {
+    const assignmentId = parsePositiveIntId(req.params.id, 'assignment ID');
+    const groupId = parsePositiveIntId(req.params.groupId, 'group ID');
+    const acknowledgment = await acknowledgeGroupSubmission({
+      assignmentId,
+      groupId,
+      studentId: req.user.id,
+    });
+    res.status(201).json({
+      status: 'ok',
+      acknowledgment,
     });
   } catch (err) {
     next(err);

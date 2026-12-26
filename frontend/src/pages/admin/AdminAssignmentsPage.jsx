@@ -6,7 +6,6 @@ import {
   Calendar,
   Pencil,
   Plus,
-  Search,
 } from 'lucide-react';
 import { analyticsApi } from '../../api/analyticsApi.js';
 import { assignmentApi } from '../../api/assignmentApi.js';
@@ -17,7 +16,7 @@ import {
   Badge,
   Button,
   EmptyState,
-  Input,
+  SearchInput,
   Select,
   Skeleton,
 } from '../../components/ui/index.js';
@@ -139,22 +138,15 @@ export default function AdminAssignmentsPage() {
 
       {/* Toolbar */}
       <div className="bg-surface rounded-xl border border-border-subtle p-3 flex flex-col md:flex-row gap-3 md:items-center justify-between">
-        <div className="relative md:w-72">
-          <Search
-            className="w-4 h-4 text-ink-muted absolute left-3 top-3 pointer-events-none"
-            aria-hidden="true"
-          />
-          <Input
-            aria-label="Search assignments by title"
-            placeholder="Search by title..."
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPage(1);
-            }}
-            className="pl-9"
-          />
-        </div>
+        <SearchInput
+          aria-label="Search assignments by title"
+          placeholder="Search by title..."
+          value={searchQuery}
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            setPage(1);
+          }}
+        />
 
         <div className="flex flex-col sm:flex-row gap-2.5">
           <Select
@@ -228,6 +220,11 @@ export default function AdminAssignmentsPage() {
                     >
                       {asgn.title}
                     </Link>
+                    {asgn.course_code && (
+                      <Link to={`/admin/courses/${asgn.course_id}`}>
+                        <Badge tone="brand">{asgn.course_code}</Badge>
+                      </Link>
+                    )}
                     <Badge tone="neutral">
                       {TARGET_TYPE_LABELS[asgn.target_type] || asgn.target_type}
                     </Badge>

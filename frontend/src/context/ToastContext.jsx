@@ -2,10 +2,12 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
-import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 
 const ToastContext = createContext(null);
 
@@ -20,31 +22,90 @@ const TONE_MAP = {
     iconClass: 'text-danger',
     borderClass: 'border-danger-border',
   },
+  warning: {
+    Icon: AlertTriangle,
+    iconClass: 'text-warning',
+    borderClass: 'border-warning-border',
+  },
   info: {
     Icon: Info,
-    iconClass: 'text-accent-fg',
-    borderClass: 'border-accent-border',
+    iconClass: 'text-silver',
+    borderClass: 'border-border-subtle',
   },
 };
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
+  const timersRef = useRef(new Map());
 
-  const dismissToast = useCallback((id) => {
+  const removeToast = useCallback((id) => {
+    const entry = timersRef.current.get(id);
+    if (entry) {
+      clearTimeout(entry.autoTimer);
+      clearTimeout(entry.exitTimer);
+      timersRef.current.delete(id);
+    }
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const dismissToast = useCallback(
+    (id) => {
+      const entry = timersRef.current.get(id);
+      if (entry?.autoTimer) {
+        clearTimeout(entry.autoTimer);
+      }
+      setToasts((prev) =>
+        prev.map((t) => (t.id === id ? { ...t, exiting: true } : t))
+      );
+      const exitTimer = setTimeout(() => {
+        removeToast(id);
+      }, 180);
+      timersRef.current.set(id, { ...entry, exitTimer });
+    },
+    [removeToast]
+  );
+
   const showToast = useCallback(
     ({ title, description, variant = 'info', duration = 4000 }) => {
+      const normalizedVariant = TONE_MAP[variant] ? variant : 'info';
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev.slice(-3), { id, title, description, variant }]);
-      if (duration > 0) {
-        setTimeout(() => dismissToast(id), duration);
+
+      let added = false;
+      setToasts((prev) => {
+        const duplicate = prev.some(
+          (t) =>
+            !t.exiting &&
+            t.title === title &&
+            t.description === description &&
+            t.variant === normalizedVariant
+        );
+        if (duplicate) return prev;
+        added = true;
+        return [
+          ...prev.slice(-3),
+          { id, title, description, variant: normalizedVariant, exiting: false },
+        ];
+      });
+
+      if (added && duration > 0) {
+        const autoTimer = setTimeout(() => dismissToast(id), duration);
+        timersRef.current.set(id, { autoTimer });
       }
       return id;
     },
     [dismissToast]
   );
+
+  useEffect(() => {
+    const map = timersRef.current;
+    return () => {
+      map.forEach((entry) => {
+        clearTimeout(entry.autoTimer);
+        clearTimeout(entry.exitTimer);
+      });
+      map.clear();
+    };
+  }, []);
 
   const value = useMemo(
     () => ({ showToast, dismissToast }),
@@ -65,8 +126,10 @@ export function ToastProvider({ children }) {
           return (
             <div
               key={toast.id}
-              role="status"
-              className={`pointer-events-auto animate-toast-enter rounded-xl border bg-elevated/95 backdrop-blur-md shadow-xl px-4 py-3 flex items-start gap-3 ${tone.borderClass}`}
+              role={toast.variant === 'error' ? 'alert' : 'status'}
+              className={`pointer-events-auto rounded-xl border bg-elevated/92 backdrop-blur-md shadow-[0_12px_32px_-8px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(201,205,213,0.08)] px-4 py-3 flex items-start gap-3 ${
+                toast.exiting ? 'animate-toast-exit' : 'animate-toast-enter'
+              } ${tone.borderClass}`}
             >
               <Icon
                 className={`w-4 h-4 mt-0.5 shrink-0 ${tone.iconClass}`}
@@ -86,9 +149,9 @@ export function ToastProvider({ children }) {
                 type="button"
                 onClick={() => dismissToast(toast.id)}
                 aria-label="Dismiss notification"
-                className="p-1 rounded-md text-ink-muted hover:text-ink hover:bg-hover cursor-pointer"
+                className="p-1 rounded-md text-ink-muted hover:text-ink hover:bg-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
           );

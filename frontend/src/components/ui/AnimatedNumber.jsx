@@ -6,7 +6,7 @@ export default function AnimatedNumber({
   suffix = '',
   className = '',
 }) {
-  const animated = useCountUp(value, { duration: 550, decimals });
+  const animated = useCountUp(value, { duration: 360, decimals });
   const formatted =
     decimals > 0
       ? Number.isInteger(animated)

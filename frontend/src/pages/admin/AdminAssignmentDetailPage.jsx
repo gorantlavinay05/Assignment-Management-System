@@ -5,7 +5,6 @@ import {
   Calendar,
   ExternalLink,
   Pencil,
-  Search,
 } from 'lucide-react';
 import { analyticsApi } from '../../api/analyticsApi.js';
 import { assignmentApi } from '../../api/assignmentApi.js';
@@ -21,7 +20,7 @@ import {
   Button,
   Card,
   DataTable,
-  Input,
+  SearchInput,
   Select,
   Skeleton,
 } from '../../components/ui/index.js';
@@ -183,7 +182,7 @@ export default function AdminAssignmentDetailPage() {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 font-medium text-ink underline decoration-primary decoration-2 underline-offset-4 hover:opacity-80"
               >
-                OneDrive Folder
+                Resource Link
                 <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
               </a>
             )}
@@ -269,19 +268,12 @@ export default function AdminAssignmentDetailPage() {
             Student Confirmations ({filteredStudents.length})
           </h2>
           <div className="flex flex-col sm:flex-row gap-2.5">
-            <div className="relative sm:w-64">
-              <Search
-                className="w-4 h-4 text-ink-muted absolute left-3 top-3 pointer-events-none"
-                aria-hidden="true"
-              />
-              <Input
-                aria-label="Search students"
-                placeholder="Search name, email, ID..."
-                value={studentSearch}
-                onChange={(e) => setStudentSearch(e.target.value)}
-                className="pl-9"
-              />
-            </div>
+            <SearchInput
+              aria-label="Search students"
+              placeholder="Search name, email, ID..."
+              value={studentSearch}
+              onChange={(e) => setStudentSearch(e.target.value)}
+            />
             <Select
               aria-label="Filter student status"
               value={statusFilter}

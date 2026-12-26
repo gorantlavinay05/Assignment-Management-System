@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { courseApi } from '../../api/courseApi.js';
 import { groupApi } from '../../api/groupApi.js';
 import { assignmentApi } from '../../api/assignmentApi.js';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -26,6 +27,7 @@ export default function AssignmentFormModal({
   open,
   onClose,
   initialAssignment = null,
+  defaultCourseId = null,
   onSaved,
 }) {
   const isEditing = Boolean(initialAssignment?.id);
@@ -36,8 +38,10 @@ export default function AssignmentFormModal({
   const [dueDate, setDueDate] = useState('');
   const [onedriveLink, setOnedriveLink] = useState('');
   const [targetType, setTargetType] = useState('all_students');
+  const [courseId, setCourseId] = useState('');
   const [selectedGroupIds, setSelectedGroupIds] = useState([]);
 
+  const [courses, setCourses] = useState([]);
   const [groups, setGroups] = useState([]);
   const [loadingGroups, setLoadingGroups] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -55,6 +59,9 @@ export default function AssignmentFormModal({
       setDueDate(toLocalDateTimeInput(initialAssignment.due_date));
       setOnedriveLink(initialAssignment.onedrive_link || '');
       setTargetType(initialAssignment.target_type || 'all_students');
+      setCourseId(
+        initialAssignment.course_id ? String(initialAssignment.course_id) : ''
+      );
       setSelectedGroupIds(
         initialAssignment.target_groups?.map((g) => g.id) || []
       );
@@ -64,16 +71,22 @@ export default function AssignmentFormModal({
       setDueDate('');
       setOnedriveLink('');
       setTargetType('all_students');
+      setCourseId(defaultCourseId ? String(defaultCourseId) : '');
       setSelectedGroupIds([]);
     }
 
     setLoadingGroups(true);
-    groupApi
-      .list()
-      .then((res) => setGroups(res.groups || []))
-      .catch(() => setGroups([]))
+    Promise.all([groupApi.list(), courseApi.list().catch(() => ({ courses: [] }))])
+      .then(([grpRes, crsRes]) => {
+        setGroups(grpRes.groups || []);
+        setCourses(crsRes.courses || []);
+      })
+      .catch(() => {
+        setGroups([]);
+        setCourses([]);
+      })
       .finally(() => setLoadingGroups(false));
-  }, [open, initialAssignment]);
+  }, [open, initialAssignment, defaultCourseId]);
 
   const toggleGroup = (groupId) => {
     setSelectedGroupIds((prev) =>
@@ -113,6 +126,7 @@ export default function AssignmentFormModal({
       due_date: new Date(dueDate).toISOString(),
       onedrive_link: onedriveLink.trim(),
       target_type: targetType,
+      course_id: courseId ? Number(courseId) : null,
     };
 
     if (targetType === 'specific_groups') {
@@ -215,6 +229,19 @@ export default function AssignmentFormModal({
           value={onedriveLink}
           onChange={(e) => setOnedriveLink(e.target.value)}
           placeholder="https://drive.google.com/... or https://1drv.ms/..."
+        />
+
+        <Select
+          label="Course (optional)"
+          value={courseId}
+          onChange={(e) => setCourseId(e.target.value)}
+          options={[
+            { value: '', label: 'None (Global / Unscoped)' },
+            ...courses.map((c) => ({
+              value: String(c.id),
+              label: `${c.code} — ${c.title}`,
+            })),
+          ]}
         />
 
         {targetType === 'specific_groups' && (

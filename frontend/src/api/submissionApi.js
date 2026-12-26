@@ -7,4 +7,6 @@ export const submissionApi = {
     apiClient.post(`/assignments/${assignmentId}/confirmation/start`, payload),
   confirm: (assignmentId) =>
     apiClient.post(`/assignments/${assignmentId}/confirmation/confirm`),
+  acknowledgeGroup: (assignmentId, groupId) =>
+    apiClient.post(`/assignments/${assignmentId}/groups/${groupId}/acknowledge`),
 };

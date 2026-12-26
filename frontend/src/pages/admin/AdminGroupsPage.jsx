@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Crown, Search, Users } from 'lucide-react';
+import { Crown, Users } from 'lucide-react';
 import { analyticsApi } from '../../api/analyticsApi.js';
 import { groupApi } from '../../api/groupApi.js';
 import { formatDate, formatPercentage } from '../../utils/formatters.js';
@@ -8,7 +8,7 @@ import {
   Badge,
   Card,
   EmptyState,
-  Input,
+  SearchInput,
   Skeleton,
 } from '../../components/ui/index.js';
 
@@ -89,19 +89,12 @@ export default function AdminGroupsPage() {
           </p>
         </div>
 
-        <div className="relative sm:w-64">
-          <Search
-            className="w-4 h-4 text-ink-muted absolute left-3 top-3 pointer-events-none"
-            aria-hidden="true"
-          />
-          <Input
-            aria-label="Search groups"
-            placeholder="Search groups or leaders..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
-          />
-        </div>
+        <SearchInput
+          aria-label="Search groups"
+          placeholder="Search groups or leaders..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
       </div>
 
       {error && <Alert variant="error">{error}</Alert>}

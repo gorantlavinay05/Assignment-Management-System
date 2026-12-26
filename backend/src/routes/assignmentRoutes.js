@@ -6,6 +6,7 @@ import {
   update,
 } from '../controllers/assignmentController.js';
 import {
+  acknowledgeGroup,
   confirm,
   getStatus,
   start,
@@ -24,5 +25,6 @@ router.patch('/:id', authorizeRole('admin'), update);
 router.post('/:id/confirmation/start', authorizeRole('student'), start);
 router.post('/:id/confirmation/confirm', authorizeRole('student'), confirm);
 router.get('/:id/confirmation', authorizeRole('student'), getStatus);
+router.post('/:id/groups/:groupId/acknowledge', authorizeRole('student'), acknowledgeGroup);
 
 export default router;

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
+  BookMarked,
   BookOpen,
   BookOpenCheck,
   ClipboardList,
@@ -31,17 +32,21 @@ const STUDENT_NAV = [
 
 const ADMIN_NAV = [
   { to: '/admin', label: 'Analytics', icon: BarChart3, end: true },
+  { to: '/admin/courses', label: 'Courses', icon: BookMarked },
   { to: '/admin/assignments', label: 'Assignments', icon: BookOpen },
   { to: '/admin/groups', label: 'Groups', icon: Users },
   { to: '/admin/students', label: 'Students', icon: GraduationCap },
 ];
 
 const getSectionTitle = (pathname, isAdmin) => {
+  if (pathname.startsWith('/admin/courses/')) return 'Course Details';
+  if (pathname.startsWith('/admin/courses')) return 'Manage Courses';
   if (pathname.startsWith('/admin/assignments/')) return 'Assignment Analytics';
   if (pathname.startsWith('/admin/assignments')) return 'Manage Assignments';
   if (pathname.startsWith('/admin/groups')) return 'Groups Directory';
   if (pathname.startsWith('/admin/students')) return 'Students Directory';
   if (pathname.startsWith('/admin')) return 'Analytics Overview';
+  if (pathname.startsWith('/student/courses/')) return 'Course Details';
   if (pathname.startsWith('/student/assignments/')) return 'Assignment Details';
   if (pathname.startsWith('/student/assignments')) return 'Assignments';
   if (pathname.startsWith('/student/groups')) return 'My Groups';
@@ -61,6 +66,15 @@ export default function DashboardLayout() {
   const isAdmin = user?.role === ROLES.ADMIN;
   const navItems = isAdmin ? ADMIN_NAV : STUDENT_NAV;
   const sectionTitle = getSectionTitle(location.pathname, isAdmin);
+
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [mobileOpen]);
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -88,10 +102,10 @@ export default function DashboardLayout() {
                 end={item.end}
                 onClick={onNavigate}
                 className={({ isActive }) =>
-                  `group relative flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  `group relative flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium border transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                     isActive
-                      ? 'bg-primary/15 text-sidebar-fg'
-                      : 'text-sidebar-muted hover:text-sidebar-fg hover:bg-white/5'
+                      ? 'bg-white/[0.06] border-white/[0.06] text-sidebar-fg'
+                      : 'border-transparent text-sidebar-muted hover:text-sidebar-fg hover:bg-white/[0.04]'
                   }`
                 }
               >
@@ -124,8 +138,8 @@ export default function DashboardLayout() {
 
   const renderUserFooter = () => (
     <div className="p-3 border-t border-sidebar-border space-y-2.5">
-      <div className="px-2.5 py-2 rounded-lg bg-white/5 border border-sidebar-border flex items-center gap-2.5">
-        <div className="w-8 h-8 rounded-full bg-primary/20 border border-primary/40 text-primary flex items-center justify-center text-xs font-semibold shrink-0">
+      <div className="px-2.5 py-2 rounded-lg bg-white/[0.04] border border-sidebar-border flex items-center gap-2.5">
+        <div className="w-8 h-8 rounded-full bg-elevated border border-border-subtle text-silver flex items-center justify-center text-xs font-semibold shrink-0">
           {user?.name?.charAt(0)?.toUpperCase() || 'U'}
         </div>
         <div className="min-w-0">
@@ -155,7 +169,7 @@ export default function DashboardLayout() {
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-sidebar border-r border-sidebar-border">
         <div className="h-14 px-5 flex items-center gap-2.5 border-b border-sidebar-border">
-          <div className="w-7 h-7 rounded-lg bg-primary text-primary-fg flex items-center justify-center shadow-xs">
+          <div className="w-7 h-7 rounded-lg bg-elevated border border-border-subtle text-primary flex items-center justify-center">
             <BookOpenCheck className="w-4 h-4" aria-hidden="true" />
           </div>
           <span className="font-display text-base font-bold tracking-tight text-sidebar-fg">
@@ -168,43 +182,53 @@ export default function DashboardLayout() {
       </aside>
 
       {/* Mobile Sidebar Drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-[1px] animate-backdrop-enter"
-            onClick={() => setMobileOpen(false)}
-            aria-hidden="true"
-          />
-          <aside className="relative w-64 max-w-[82vw] bg-sidebar h-full border-r border-sidebar-border flex flex-col z-10 animate-drawer-in">
-            <div className="h-14 px-4 flex items-center justify-between border-b border-sidebar-border">
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-primary text-primary-fg flex items-center justify-center">
-                  <BookOpenCheck className="w-4 h-4" aria-hidden="true" />
-                </div>
-                <span className="font-display text-base font-bold text-sidebar-fg">
-                  Joineazy
-                </span>
+      <div
+        aria-hidden={!mobileOpen}
+        className={`fixed inset-0 z-50 lg:hidden flex transition-opacity duration-200 ease-out ${
+          mobileOpen
+            ? 'opacity-100 pointer-events-auto'
+            : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-[1px]"
+          onClick={() => setMobileOpen(false)}
+          aria-hidden="true"
+        />
+        <aside
+          className={`relative w-64 max-w-[82vw] bg-sidebar h-full border-r border-sidebar-border flex flex-col z-10 transition-transform duration-220 ease-out ${
+            mobileOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          <div className="h-14 px-4 flex items-center justify-between border-b border-sidebar-border">
+            <div className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-lg bg-elevated border border-border-subtle text-primary flex items-center justify-center">
+                <BookOpenCheck className="w-4 h-4" aria-hidden="true" />
               </div>
-              <button
-                type="button"
-                onClick={() => setMobileOpen(false)}
-                aria-label="Close navigation menu"
-                className="p-1.5 rounded-lg text-sidebar-muted hover:text-sidebar-fg hover:bg-white/10"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <span className="font-display text-base font-bold text-sidebar-fg">
+                Joineazy
+              </span>
             </div>
-            <div className="flex-1 overflow-y-auto">
-              {renderNavLinks(() => setMobileOpen(false))}
-            </div>
-            {renderUserFooter()}
-          </aside>
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={() => setMobileOpen(false)}
+              aria-label="Close navigation menu"
+              tabIndex={mobileOpen ? 0 : -1}
+              className="p-1.5 rounded-lg text-sidebar-muted hover:text-sidebar-fg hover:bg-white/10"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            {renderNavLinks(() => setMobileOpen(false))}
+          </div>
+          {renderUserFooter()}
+        </aside>
+      </div>
 
       {/* Main Content */}
       <div className="flex-1 lg:pl-60 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 h-14 bg-surface/95 backdrop-blur-xs border-b border-border-subtle px-4 sm:px-6 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 h-14 bg-sidebar/85 backdrop-blur-md border-b border-border-subtle px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"

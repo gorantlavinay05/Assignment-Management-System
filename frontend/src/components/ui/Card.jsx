@@ -8,7 +8,7 @@ export default function Card({
 }) {
   return (
     <section
-      className={`bg-surface rounded-xl border border-border-subtle shadow-[0_1px_2px_rgba(15,23,42,0.03)] ${className}`}
+      className={`bg-surface/95 backdrop-blur-xs rounded-xl border border-border-subtle shadow-[0_8px_30px_-8px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(201,205,213,0.05)] ${className}`}
     >
       {(title || subtitle || action) && (
         <div className="px-5 py-3.5 border-b border-border-subtle flex items-center justify-between gap-4">

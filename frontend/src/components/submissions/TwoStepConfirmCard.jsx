@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Clock, ShieldAlert } from 'lucide-react';
 import { submissionApi } from '../../api/submissionApi.js';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -13,23 +13,38 @@ export default function TwoStepConfirmCard({
 }) {
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [actionStatus, setActionStatus] = useState('idle');
   const [error, setError] = useState('');
   const { showToast } = useToast();
+  const statusTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+    };
+  }, []);
 
   const status = confirmation?.status || 'not_started';
 
   const handleStart = async () => {
     setError('');
     setSubmitting(true);
+    setActionStatus('loading');
     try {
       await submissionApi.start(assignmentId, {});
+      setActionStatus('success');
       showToast({
         title: 'Step 1 completed',
         description: 'Complete Step 2 to lock in your final submission.',
         variant: 'info',
       });
+      await new Promise((r) => {
+        statusTimerRef.current = setTimeout(r, 320);
+      });
+      setActionStatus('idle');
       await onUpdated?.();
     } catch (err) {
+      setActionStatus('error');
       setError(err?.message || 'Unable to start confirmation');
     } finally {
       setSubmitting(false);
@@ -39,9 +54,15 @@ export default function TwoStepConfirmCard({
   const handleConfirm = async () => {
     setError('');
     setSubmitting(true);
+    setActionStatus('loading');
     try {
       await submissionApi.confirm(assignmentId);
+      setActionStatus('success');
+      await new Promise((r) => {
+        statusTimerRef.current = setTimeout(r, 320);
+      });
       setConfirmModalOpen(false);
+      setActionStatus('idle');
       showToast({
         title: 'Submission confirmed',
         description: 'Your confirmation timestamp has been recorded.',
@@ -49,6 +70,7 @@ export default function TwoStepConfirmCard({
       });
       await onUpdated?.();
     } catch (err) {
+      setActionStatus('error');
       setError(err?.message || 'Unable to confirm submission');
     } finally {
       setSubmitting(false);
@@ -74,7 +96,7 @@ export default function TwoStepConfirmCard({
             <p className="text-sm text-ink-muted">
               Once you have uploaded your assignment files to the OneDrive link above, initiate the two-step confirmation process below.
             </p>
-            <Button onClick={handleStart} loading={submitting}>
+            <Button onClick={handleStart} loading={submitting} status={actionStatus}>
               Step 1: Start Confirmation
             </Button>
           </div>
@@ -127,7 +149,7 @@ export default function TwoStepConfirmCard({
             >
               Cancel
             </Button>
-            <Button onClick={handleConfirm} loading={submitting}>
+            <Button onClick={handleConfirm} loading={submitting} status={actionStatus}>
               Yes, Confirm Submission
             </Button>
           </>

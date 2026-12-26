@@ -30,7 +30,7 @@ export default function Modal({
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidth} bg-surface rounded-xl border border-border-subtle shadow-2xl overflow-hidden animate-modal-enter`}
+        className={`w-full ${maxWidth} bg-surface/95 backdrop-blur-md rounded-xl border border-border-subtle shadow-[0_20px_60px_-15px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(201,205,213,0.06)] overflow-hidden animate-modal-enter`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-6 py-4 border-b border-border-subtle flex items-start justify-between gap-4">

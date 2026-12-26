@@ -42,6 +42,23 @@ const getTargetGroups = async (dbClientOrQuery, assignmentId, studentId = null) 
   return rows;
 };
 
+const verifyCourseOwned = async (client, courseId, professorId) => {
+  if (courseId === null || courseId === undefined) return null;
+  const { rows } = await client.query(
+    `SELECT id, code, title, professor_id
+     FROM courses
+     WHERE id = $1`,
+    [courseId]
+  );
+  if (rows.length === 0) {
+    throw new AppError('Referenced course does not exist', 400);
+  }
+  if (rows[0].professor_id !== professorId) {
+    throw new AppError('You can only assign work to courses you own', 403);
+  }
+  return rows[0];
+};
+
 export const createAssignment = async ({
   title,
   description,
@@ -49,21 +66,26 @@ export const createAssignment = async ({
   onedrive_link,
   target_type,
   group_ids,
+  course_id = null,
   creatorId,
 }) => {
   const client = await getClient();
   try {
     await client.query('BEGIN');
 
+    if (course_id !== null) {
+      await verifyCourseOwned(client, course_id, creatorId);
+    }
+
     if (target_type === 'specific_groups') {
       await verifyGroupsExist(client, group_ids);
     }
 
     const { rows } = await client.query(
-      `INSERT INTO assignments (title, description, due_date, onedrive_link, target_type, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, title, description, due_date, onedrive_link, target_type, created_by, created_at, updated_at`,
-      [title, description, due_date, onedrive_link, target_type, creatorId]
+      `INSERT INTO assignments (title, description, due_date, onedrive_link, target_type, course_id, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, title, description, due_date, onedrive_link, target_type, course_id, created_by, created_at, updated_at`,
+      [title, description, due_date, onedrive_link, target_type, course_id, creatorId]
     );
     const assignment = rows[0];
 
@@ -93,8 +115,12 @@ export const createAssignment = async ({
   }
 };
 
-export const listAssignments = async ({ userId, role }) => {
+export const listAssignments = async ({ userId, role, courseId = null }) => {
   if (role === 'admin') {
+    const params = [];
+    const whereClause = courseId !== null ? 'WHERE a.course_id = $1' : '';
+    if (courseId !== null) params.push(courseId);
+
     const { rows } = await query(
       `SELECT a.id,
               a.title,
@@ -102,6 +128,9 @@ export const listAssignments = async ({ userId, role }) => {
               a.due_date,
               a.onedrive_link,
               a.target_type,
+              a.course_id,
+              c.code AS course_code,
+              c.title AS course_title,
               a.created_by,
               u.name AS creator_name,
               a.created_at,
@@ -115,12 +144,22 @@ export const listAssignments = async ({ userId, role }) => {
               ) AS target_groups
        FROM assignments a
        JOIN users u ON u.id = a.created_by
+       LEFT JOIN courses c ON c.id = a.course_id
        LEFT JOIN assignment_targets at ON at.assignment_id = a.id
        LEFT JOIN groups g ON g.id = at.group_id
-       GROUP BY a.id, u.name
-       ORDER BY a.due_date ASC, a.created_at DESC`
+       ${whereClause}
+       GROUP BY a.id, u.name, c.code, c.title
+       ORDER BY a.due_date ASC, a.created_at DESC`,
+      params
     );
     return rows;
+  }
+
+  const params = [userId];
+  let courseFilterSql = '';
+  if (courseId !== null) {
+    params.push(courseId);
+    courseFilterSql = 'AND a.course_id = $2';
   }
 
   const { rows } = await query(
@@ -130,6 +169,9 @@ export const listAssignments = async ({ userId, role }) => {
             a.due_date,
             a.onedrive_link,
             a.target_type,
+            a.course_id,
+            c.code AS course_code,
+            c.title AS course_title,
             a.created_by,
             u.name AS creator_name,
             a.created_at,
@@ -149,15 +191,27 @@ export const listAssignments = async ({ userId, role }) => {
             ) AS target_groups
      FROM assignments a
      JOIN users u ON u.id = a.created_by
-     WHERE a.target_type = 'all_students'
-        OR EXISTS (
-          SELECT 1
-          FROM assignment_targets at
-          JOIN group_members gm ON gm.group_id = at.group_id
-          WHERE at.assignment_id = a.id AND gm.user_id = $1
-        )
+     LEFT JOIN courses c ON c.id = a.course_id
+     WHERE (
+       a.course_id IS NULL
+       OR EXISTS (
+         SELECT 1
+         FROM course_enrollments ce
+         WHERE ce.course_id = a.course_id AND ce.student_id = $1
+       )
+     )
+       AND (
+         a.target_type = 'all_students'
+         OR EXISTS (
+           SELECT 1
+           FROM assignment_targets at
+           JOIN group_members gm ON gm.group_id = at.group_id
+           WHERE at.assignment_id = a.id AND gm.user_id = $1
+         )
+       )
+       ${courseFilterSql}
      ORDER BY a.due_date ASC, a.created_at DESC`,
-    [userId]
+    params
   );
   return rows;
 };
@@ -170,12 +224,16 @@ export const getAssignmentById = async ({ assignmentId, userId, role }) => {
             a.due_date,
             a.onedrive_link,
             a.target_type,
+            a.course_id,
+            c.code AS course_code,
+            c.title AS course_title,
             a.created_by,
             u.name AS creator_name,
             a.created_at,
             a.updated_at
      FROM assignments a
      JOIN users u ON u.id = a.created_by
+     LEFT JOIN courses c ON c.id = a.course_id
      WHERE a.id = $1`,
     [assignmentId]
   );
@@ -194,6 +252,16 @@ export const getAssignmentById = async ({ assignmentId, userId, role }) => {
     return { ...assignment, target_groups };
   }
 
+  if (assignment.course_id !== null) {
+    const enrolledRes = await query(
+      `SELECT 1 FROM course_enrollments WHERE course_id = $1 AND student_id = $2`,
+      [assignment.course_id, userId]
+    );
+    if (enrolledRes.rows.length === 0) {
+      throw new AppError('You are not enrolled in the course for this assignment', 403);
+    }
+  }
+
   if (assignment.target_type === 'all_students') {
     return { ...assignment, target_groups: [] };
   }
@@ -209,13 +277,13 @@ export const getAssignmentById = async ({ assignmentId, userId, role }) => {
   };
 };
 
-export const updateAssignment = async ({ assignmentId, updates }) => {
+export const updateAssignment = async ({ assignmentId, updaterId, updates }) => {
   const client = await getClient();
   try {
     await client.query('BEGIN');
 
     const existingResult = await client.query(
-      `SELECT id, title, description, due_date, onedrive_link, target_type, created_by, created_at, updated_at
+      `SELECT id, title, description, due_date, onedrive_link, target_type, course_id, created_by, created_at, updated_at
        FROM assignments
        WHERE id = $1
        FOR UPDATE`,
@@ -225,6 +293,13 @@ export const updateAssignment = async ({ assignmentId, updates }) => {
       throw new AppError('Assignment not found', 404);
     }
     const existing = existingResult.rows[0];
+
+    if (updates.course_id !== undefined && updates.course_id !== null) {
+      await verifyCourseOwned(client, updates.course_id, updaterId);
+    }
+
+    const nextCourseId =
+      updates.course_id !== undefined ? updates.course_id : existing.course_id;
 
     const nextTargetType = updates.target_type ?? existing.target_type;
 
@@ -280,15 +355,17 @@ export const updateAssignment = async ({ assignmentId, updates }) => {
            description = $2,
            due_date = $3,
            onedrive_link = $4,
-           target_type = $5
-       WHERE id = $6
-       RETURNING id, title, description, due_date, onedrive_link, target_type, created_by, created_at, updated_at`,
+           target_type = $5,
+           course_id = $6
+       WHERE id = $7
+       RETURNING id, title, description, due_date, onedrive_link, target_type, course_id, created_by, created_at, updated_at`,
       [
         nextTitle,
         nextDescription,
         nextDueDate,
         nextOnedriveLink,
         nextTargetType,
+        nextCourseId,
         assignmentId,
       ]
     );

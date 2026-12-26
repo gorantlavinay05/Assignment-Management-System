@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowUpRight,
+  BookMarked,
   BookOpen,
   CheckCircle2,
   Clock,
@@ -12,6 +13,7 @@ import {
   Users,
 } from 'lucide-react';
 import { analyticsApi } from '../../api/analyticsApi.js';
+import { courseApi } from '../../api/courseApi.js';
 import { formatDateTime, formatPercentage } from '../../utils/formatters.js';
 import {
   Alert,
@@ -21,6 +23,8 @@ import {
   Card,
   EmptyState,
   InteractiveCard,
+  ProgressBar,
+  ProgressRing,
   Skeleton,
 } from '../../components/ui/index.js';
 import AssignmentFormModal from '../../components/assignments/AssignmentFormModal.jsx';
@@ -29,6 +33,8 @@ export default function AdminDashboardPage() {
   const [overview, setOverview] = useState(null);
   const [assignments, setAssignments] = useState([]);
   const [groups, setGroups] = useState([]);
+  const [courses, setCourses] = useState([]);
+  const [courseAnalyticsMap, setCourseAnalyticsMap] = useState(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
@@ -37,14 +43,29 @@ export default function AdminDashboardPage() {
     setLoading(true);
     setError('');
     try {
-      const [ovRes, asgnRes, grpRes] = await Promise.all([
+      const [ovRes, asgnRes, grpRes, crsRes] = await Promise.all([
         analyticsApi.overview(),
         analyticsApi.assignments(),
         analyticsApi.groups(),
+        courseApi.list(),
       ]);
       setOverview(ovRes.analytics);
       setAssignments(asgnRes.assignments || []);
       setGroups(grpRes.groups || []);
+      const courseList = crsRes.courses || [];
+      setCourses(courseList);
+
+      const analyticsEntries = await Promise.all(
+        courseList.map(async (c) => {
+          try {
+            const res = await courseApi.analytics(c.id);
+            return [c.id, res.analytics];
+          } catch {
+            return [c.id, null];
+          }
+        })
+      );
+      setCourseAnalyticsMap(new Map(analyticsEntries));
     } catch (err) {
       setError(err?.message || 'Failed to load admin analytics');
     } finally {
@@ -65,28 +86,29 @@ export default function AdminDashboardPage() {
     totalTargeted > 0
       ? ((overview?.late_confirmations || 0) / totalTargeted) * 100
       : 0;
-  const pendingPct = Math.max(0, 100 - onTimePct - latePct);
+  const pendingPct =
+    totalTargeted > 0 ? Math.max(0, 100 - onTimePct - latePct) : 0;
 
   const primaryKpis = [
     {
+      label: 'Courses Taught',
+      value: courses.length,
+      caption: `${courses.reduce((sum, c) => sum + (c.enrolled_students_count || 0), 0)} course enrollments`,
+      icon: BookMarked,
+      iconTone: 'text-accent-fg bg-accent border-accent-border',
+    },
+    {
       label: 'Targeted Students',
       value: overview?.total_students_targeted ?? 0,
-      caption: 'Active across assignments',
+      caption: `${overview?.total_confirmed ?? 0} confirmed · ${overview?.total_pending ?? 0} pending`,
       icon: GraduationCap,
-      iconTone: 'text-accent-fg bg-accent border-accent-border',
+      iconTone: 'text-ink bg-muted border-border-subtle',
     },
     {
       label: 'Total Assignments',
       value: overview?.total_assignments ?? 0,
-      caption: `${totalTargeted} expected confirmations`,
+      caption: `${totalTargeted} expected submissions`,
       icon: BookOpen,
-      iconTone: 'text-ink bg-muted border-border-subtle',
-    },
-    {
-      label: 'Student Groups',
-      value: groups.length,
-      caption: 'Self-organized teams',
-      icon: Users,
       iconTone: 'text-ink bg-muted border-border-subtle',
     },
     {
@@ -110,13 +132,13 @@ export default function AdminDashboardPage() {
             Real-time submission completion, timeliness, and group performance.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <Link to="/admin/assignments">
-            <Button variant="secondary" size="sm">
+            <Button variant="secondary" size="sm" className="whitespace-nowrap">
               Manage Assignments
             </Button>
           </Link>
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
+          <Button size="sm" className="whitespace-nowrap" onClick={() => setCreateOpen(true)}>
             <Plus className="w-4 h-4" aria-hidden="true" />
             New Assignment
           </Button>
@@ -162,11 +184,21 @@ export default function AdminDashboardPage() {
                   </>
                 )}
               </div>
-              <div
-                className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${kpi.iconTone}`}
-              >
-                <Icon className="w-4 h-4" aria-hidden="true" />
-              </div>
+              {kpi.label === 'Confirmation Rate' && !loading ? (
+                <ProgressRing
+                  value={numericVal}
+                  size={48}
+                  strokeWidth={4}
+                  tone="success"
+                  label="Overall confirmation rate"
+                />
+              ) : (
+                <div
+                  className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${kpi.iconTone}`}
+                >
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                </div>
+              )}
             </InteractiveCard>
           );
         })}
@@ -187,15 +219,15 @@ export default function AdminDashboardPage() {
           <div className="space-y-4">
             <div className="h-2.5 w-full rounded-full bg-muted overflow-hidden flex">
               <div
-                className="bg-success h-full transition-all duration-700 ease-out"
+                className="bg-success h-full transition-[width] duration-350 ease-out"
                 style={{ width: `${onTimePct}%` }}
               />
               <div
-                className="bg-danger h-full transition-all duration-700 ease-out"
+                className="bg-danger h-full transition-[width] duration-350 ease-out"
                 style={{ width: `${latePct}%` }}
               />
               <div
-                className="bg-warning/70 h-full transition-all duration-700 ease-out"
+                className="bg-warning/70 h-full transition-[width] duration-350 ease-out"
                 style={{ width: `${pendingPct}%` }}
               />
             </div>
@@ -207,7 +239,7 @@ export default function AdminDashboardPage() {
                   On Time
                 </div>
                 <p className="font-display text-lg font-bold text-ink tabular-nums">
-                  {overview?.on_time_confirmations ?? 0}
+                  <AnimatedNumber value={overview?.on_time_confirmations ?? 0} />
                 </p>
               </div>
 
@@ -217,7 +249,7 @@ export default function AdminDashboardPage() {
                   Pending
                 </div>
                 <p className="font-display text-lg font-bold text-ink tabular-nums">
-                  {overview?.total_pending ?? 0}
+                  <AnimatedNumber value={overview?.total_pending ?? 0} />
                 </p>
               </div>
 
@@ -227,7 +259,7 @@ export default function AdminDashboardPage() {
                   Late
                 </div>
                 <p className="font-display text-lg font-bold text-danger tabular-nums">
-                  {overview?.late_confirmations ?? 0}
+                  <AnimatedNumber value={overview?.late_confirmations ?? 0} />
                 </p>
               </div>
             </div>
@@ -308,14 +340,11 @@ export default function AdminDashboardPage() {
                         {formatPercentage(pct)}
                       </Badge>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-700 ease-out ${
-                          pct >= 80 ? 'bg-success' : 'bg-primary'
-                        }`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
+                    <ProgressBar
+                      value={pct}
+                      tone={pct >= 80 ? 'success' : 'primary'}
+                      label={`${asgn.title} completion`}
+                    />
                   </li>
                 );
               })}
@@ -373,12 +402,11 @@ export default function AdminDashboardPage() {
                         {formatPercentage(pct)}
                       </span>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-primary transition-all duration-700 ease-out"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
+                    <ProgressBar
+                      value={pct}
+                      tone="primary"
+                      label={`${grp.group_name} completion`}
+                    />
                   </li>
                 );
               })}
@@ -386,6 +414,88 @@ export default function AdminDashboardPage() {
           )}
         </Card>
       </div>
+
+      {/* Courses Taught */}
+      <Card
+        title="Courses Taught"
+        subtitle="Click a course to manage enrollments, assignments, and course analytics"
+        action={
+          <Link
+            to="/admin/courses"
+            className="text-xs font-medium text-ink hover:text-accent-fg inline-flex items-center gap-1"
+          >
+            Manage Courses <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </Link>
+        }
+      >
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <Skeleton className="h-32 w-full" />
+            <Skeleton className="h-32 w-full" />
+            <Skeleton className="h-32 w-full" />
+          </div>
+        ) : courses.length === 0 ? (
+          <EmptyState
+            icon={BookMarked}
+            title="No courses created yet"
+            description="Create a course to organize student enrollments and course-scoped assignments."
+            action={
+              <Link to="/admin/courses">
+                <Button size="sm">
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                  Create Course
+                </Button>
+              </Link>
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {courses.map((course) => {
+              const cStats = courseAnalyticsMap.get(course.id);
+              const pct = Number(cStats?.completion_percentage ?? 0);
+              return (
+                <Link
+                  key={course.id}
+                  to={`/admin/courses/${course.id}`}
+                  className="group rounded-xl border border-border-subtle bg-elevated/40 p-4 hover:border-primary/70 hover:bg-hover transition-colors flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge tone="brand">{course.code}</Badge>
+                      <ArrowUpRight
+                        className="w-4 h-4 text-ink-muted group-hover:text-ink transition-colors"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <h3 className="font-display text-sm font-semibold text-ink group-hover:underline decoration-primary decoration-2 underline-offset-4">
+                      {course.title}
+                    </h3>
+                    <p className="text-xs text-ink-muted tabular-nums">
+                      {course.enrolled_students_count ?? 0} student
+                      {course.enrolled_students_count === 1 ? '' : 's'} ·{' '}
+                      {course.assignments_count ?? 0} assignment
+                      {course.assignments_count === 1 ? '' : 's'}
+                    </p>
+                  </div>
+                  <div className="space-y-1 pt-2 border-t border-border-subtle">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-ink-muted">Submission progress</span>
+                      <span className="font-mono font-semibold text-ink">
+                        {formatPercentage(pct)}
+                      </span>
+                    </div>
+                    <ProgressBar
+                      value={pct}
+                      tone="primary"
+                      label={`${course.code} submission progress`}
+                    />
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </Card>
 
       <AssignmentFormModal
         open={createOpen}

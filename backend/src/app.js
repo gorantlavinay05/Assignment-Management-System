@@ -7,6 +7,7 @@ import authRoutes from './routes/authRoutes.js';
 import groupRoutes from './routes/groupRoutes.js';
 import assignmentRoutes from './routes/assignmentRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
+import courseRoutes from './routes/courseRoutes.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -32,6 +33,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/groups', groupRoutes);
 app.use('/api/assignments', assignmentRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/courses', courseRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

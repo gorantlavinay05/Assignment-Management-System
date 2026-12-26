@@ -25,9 +25,14 @@ export const create = async (req, res, next) => {
 
 export const list = async (req, res, next) => {
   try {
+    const courseId =
+      req.query.course_id !== undefined && req.query.course_id !== ''
+        ? parsePositiveIntId(req.query.course_id, 'course ID')
+        : null;
     const assignments = await listAssignments({
       userId: req.user.id,
       role: req.user.role,
+      courseId,
     });
     res.status(200).json({ status: 'ok', assignments });
   } catch (err) {
@@ -55,6 +60,7 @@ export const update = async (req, res, next) => {
     const updates = validateUpdateAssignmentInput(req.body);
     const assignment = await updateAssignment({
       assignmentId,
+      updaterId: req.user.id,
       updates,
     });
     res.status(200).json({ status: 'ok', assignment });

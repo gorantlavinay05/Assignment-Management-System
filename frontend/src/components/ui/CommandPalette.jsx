@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BarChart3,
+  BookMarked,
   BookOpen,
   ClipboardList,
   CornerDownLeft,
@@ -27,6 +28,14 @@ const ADMIN_COMMANDS = [
     keywords: 'admin dashboard analytics overview metrics',
     path: '/admin',
     icon: BarChart3,
+  },
+  {
+    id: 'admin-courses',
+    label: 'Manage Courses',
+    section: 'Navigation',
+    keywords: 'admin courses enrollments professor',
+    path: '/admin/courses',
+    icon: BookMarked,
   },
   {
     id: 'admin-assignments',

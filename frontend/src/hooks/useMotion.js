@@ -41,24 +41,34 @@ export function usePrefersReducedMotion() {
   return reduced;
 }
 
-export function useCountUp(target, { duration = 600, decimals = 0 } = {}) {
+export function useCountUp(target, { duration = 360, decimals = 0 } = {}) {
   const reducedMotion = usePrefersReducedMotion();
-  const numericTarget = Number(target) || 0;
-  const [displayValue, setDisplayValue] = useState(numericTarget);
-  const prevTargetRef = useRef(numericTarget);
+  const parsed = Number(target);
+  const numericTarget = Number.isFinite(parsed) ? parsed : 0;
+  const [displayValue, setDisplayValue] = useState(
+    reducedMotion || duration <= 0 ? numericTarget : 0
+  );
+  const hasAnimatedRef = useRef(false);
+  const prevTargetRef = useRef(0);
 
   useEffect(() => {
     if (reducedMotion || duration <= 0) {
       setDisplayValue(numericTarget);
       prevTargetRef.current = numericTarget;
+      hasAnimatedRef.current = true;
       return undefined;
     }
 
-    const startValue = prevTargetRef.current === numericTarget ? 0 : prevTargetRef.current;
-    prevTargetRef.current = numericTarget;
+    if (hasAnimatedRef.current && prevTargetRef.current === numericTarget) {
+      return undefined;
+    }
 
-    if (numericTarget === 0 && startValue === 0) {
-      setDisplayValue(0);
+    const startValue = hasAnimatedRef.current ? prevTargetRef.current : 0;
+    prevTargetRef.current = numericTarget;
+    hasAnimatedRef.current = true;
+
+    if (numericTarget === startValue) {
+      setDisplayValue(numericTarget);
       return undefined;
     }
 

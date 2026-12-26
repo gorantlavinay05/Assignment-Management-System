@@ -1,10 +1,13 @@
-# Joineazy – Student, Group & Assignment Management System
+# Joineazy – Student, Group, Course & Assignment Management System
 
-A full-stack institutional web application for managing student groups, assignment distribution, two-step submission confirmations, and completion analytics. Built with React 19, Tailwind CSS v4, Node.js, Express, PostgreSQL 16, and Docker Compose.
+A full-stack institutional web application for managing courses, student enrollments, student groups, assignment distribution, two-step submission confirmations, group leader acknowledgments, and completion analytics. Built with React 19, Tailwind CSS v4, Node.js, Express, PostgreSQL 16, and Docker Compose.
 
-- **Live Application (Vercel):** https://joineazy-frontend-one.vercel.app
-- **Backend API Health (Render):** https://joineazy-backend-jgn5.onrender.com/api/health
+- **Live Application (Vercel — Round 1 Deployment):** https://joineazy-frontend-one.vercel.app
+- **Backend API Health (Render — Round 1 Deployment):** https://joineazy-backend-jgn5.onrender.com/api/health
 - **GitHub Repository:** https://github.com/gorantlavinay05/Assignment-Management-System
+
+> [!NOTE]
+> The live Vercel and Render URLs currently host the Round 1 deployment. Round 2 features (courses, enrollments, group acknowledgments, Charcoal + Silver + Violet micro-interactions) and database migrations `007`–`010` are verified locally and have **not** been deployed or applied to the production Neon database yet.
 
 ---
 
@@ -13,11 +16,12 @@ A full-stack institutional web application for managing student groups, assignme
 Educational institutions often coordinate group assignments across scattered spreadsheets, chat messages, and shared drives, making it difficult to verify who has submitted, track group-level progress, or avoid duplicate counting when students belong to multiple teams.
 
 **Joineazy solves this by providing:**
-- **Role-Separated Portals:** Dedicated workflows for **Admins (Faculty)** and **Students** protected by `HttpOnly` JWT cookies and server-side RBAC.
+- **Role-Separated Portals:** Dedicated workflows for **Admins / Professors** (`admin` role) and **Students** (`student` role) protected by `HttpOnly` JWT cookies and server-side RBAC.
+- **Course Management & Enrollments (Round 2):** Professors/Admins create courses, enroll students by email or `student_code`, scope assignments to courses, and monitor per-course analytics; students view enrolled courses and course-specific assignments.
 - **Self-Service Student Groups:** Students create groups, automatically become leaders, and invite registered teammates by email or institutional Student ID (`student_code`).
-- **Targeted Assignments & Validated Drive Links:** Admins publish assignments to all students or selected groups with HTTPS-only Google Drive, Google Docs, OneDrive, or SharePoint resource links.
-- **Irreversible Two-Step Submission Confirmation:** Students confirm submissions in two explicit steps (`pending_confirm` → `confirmed`) with server-computed on-time/late classification.
-- **Accurate Deduplicated Analytics:** Overview, assignment, group, and student completion metrics computed with SQL `UNION` CTEs so multi-group students are never double-counted.
+- **Targeted Assignments & Validated Drive Links:** Admins publish global or course-scoped assignments to all students or selected groups with HTTPS-only Google Drive, Google Docs, OneDrive, or SharePoint resource links.
+- **Two-Step Confirmation & Group Leader Acknowledgment:** Students confirm individual submissions in two explicit steps (`pending_confirm` → `confirmed`) with server-computed timeliness, while group assignments support leader-only group submission acknowledgment reflected across all group members.
+- **Accurate Deduplicated Analytics:** Overview, course, assignment, group, and student completion metrics computed with SQL `UNION` CTEs so multi-group students are never double-counted.
 
 ---
 
@@ -63,7 +67,7 @@ flowchart LR
     Postgres -->|"Named Volume"| Volume["postgres_data"]
 ```
 
-- **Frontend (`frontend/`)**: Modular React SPA using centralized CSS variable design tokens (`#1C1D20` Deep Graphite, `#F2F4F1` Soft Cloud White, `#FFD43B` Sunshine Yellow) with persistent Light/Dark mode (`localStorage` + `prefers-color-scheme`), role-protected routes (`ProtectedRoute`, `RoleRoute`), `Ctrl+K` / `Cmd+K` Command Palette, and a shared `fetch` client (`credentials: 'include'`).
+- **Frontend (`frontend/`)**: Modular React SPA using a **Charcoal + Silver + Violet** design system (`80%` Charcoal `#06070B` / `#111319` / `#171923`, `15%` Silver `#C9CDD5`, `5%` Violet `#8B5CF6`) with Light/Dark mode toggle (`role="switch"`), `prefers-reduced-motion` support, role-protected routes (`ProtectedRoute`, `RoleRoute`), `Ctrl+K` / `Cmd+K` Command Palette, premium micro-interactions (`ProgressRing`, `ProgressBar`, `SearchInput`, `AnimatedNumber`, `FloatingQuickActions`, silver-glass `ToastContext`, loading-to-success `Button` states), and a shared `fetch` client (`credentials: 'include'`).
 - **Backend (`backend/`)**: Layered Express architecture (`routes` → `controllers` → `validators` / `services` → `pg` pool) with `dotenv` environment validation, transactional database operations, and graceful `SIGINT`/`SIGTERM` shutdown.
 
 ---
@@ -75,32 +79,32 @@ Joineazy-Assignment-Management/
 ├── backend/
 │   ├── src/
 │   │   ├── config/          # env.js (startup validation), db.js (pg Pool + health check)
-│   │   ├── controllers/     # health, auth, group, assignment, submission, analytics
+│   │   ├── controllers/     # health, auth, course, group, assignment, submission, analytics
 │   │   ├── db/              # migrate.js (migration runner), seedAdmin.js (CLI admin provisioning)
 │   │   ├── middleware/      # authMiddleware.js, rateLimiter.js, errorHandler.js
-│   │   ├── routes/          # healthRoutes, authRoutes, groupRoutes, assignmentRoutes, analyticsRoutes
+│   │   ├── routes/          # healthRoutes, authRoutes, courseRoutes, groupRoutes, assignmentRoutes, analyticsRoutes
 │   │   ├── services/        # Business logic & parameterized SQL transactions
 │   │   ├── utils/           # appError.js, jwt.js, password.js
 │   │   ├── validators/      # Input normalization & validation
 │   │   ├── app.js           # Express app wiring
 │   │   └── server.js        # Startup DB check & graceful shutdown
-│   ├── tests/               # Integration test suites (assignments, submissions & analytics)
+│   ├── tests/               # Integration suites (auth, groups, assignments, submissions & analytics, courses, group acks)
 │   ├── Dockerfile
 │   └── package.json
 ├── database/
-│   ├── migrations/          # Ordered SQL migrations (001 through 006)
+│   ├── migrations/          # Ordered SQL migrations (001 through 010)
 │   └── seeds/
 ├── frontend/
 │   ├── public/
 │   │   └── images/          # joineazy-hero.png (landing page asset)
 │   ├── src/
-│   │   ├── api/             # Centralized fetch client & domain API wrappers
-│   │   ├── components/      # Reusable UI primitives, routing guards, domain cards/modals
+│   │   ├── api/             # Centralized fetch client & domain API wrappers (auth, course, group, assignment, submission, analytics)
+│   │   ├── components/      # Reusable UI primitives (ProgressRing, ProgressBar, SearchInput, etc.), routing guards, domain cards/modals
 │   │   ├── context/         # AuthContext, ThemeContext, ToastContext
 │   │   ├── hooks/           # useAsync, useMotion (count-up, reduced-motion)
-│   │   ├── layouts/         # AuthLayout, DashboardLayout
-│   │   ├── pages/           # LandingPage.jsx, auth/, student/, admin/
-│   │   ├── styles/          # tokens.css (Light & Dark CSS variables)
+│   │   ├── layouts/         # AuthLayout, DashboardLayout (side rail + mobile drawer)
+│   │   ├── pages/           # LandingPage.jsx, auth/, student/ (incl. StudentCourseDetailPage), admin/ (incl. AdminCoursesPage, AdminCourseDetailPage)
+│   │   ├── styles/          # tokens.css (Charcoal + Silver + Violet & Light mode tokens)
 │   │   └── utils/           # constants.js, formatters.js, studentData.js
 │   ├── .gitignore
 │   ├── Dockerfile
@@ -122,10 +126,13 @@ Joineazy-Assignment-Management/
 1. **`users`**: Registered `student` and `admin` accounts (`id`, `name`, `email` unique, `student_code` optional unique, `password_hash`, `role`, `created_at`, `updated_at`).
 2. **`groups`**: Student-created teams (`id`, `name`, `created_by` → `users.id ON DELETE RESTRICT`, `created_at`, `updated_at`).
 3. **`group_members`**: Many-to-many student memberships (`id`, `group_id` → `groups.id ON DELETE CASCADE`, `user_id` → `users.id ON DELETE CASCADE`, `role_in_group` `'leader' | 'member'`, `joined_at`, `UNIQUE (group_id, user_id)`).
-4. **`assignments`**: Admin-created assignments (`id`, `title`, `description`, `due_date`, `onedrive_link`, `target_type` `'all_students' | 'specific_groups'`, `created_by` → `users.id ON DELETE RESTRICT`, `created_at`, `updated_at`).
+4. **`assignments`**: Admin/Professor-created assignments (`id`, `title`, `description`, `due_date`, `onedrive_link`, `target_type` `'all_students' | 'specific_groups'`, `created_by` → `users.id ON DELETE RESTRICT`, `course_id` nullable → `courses.id ON DELETE SET NULL` via migration `009`, `created_at`, `updated_at`).
 5. **`assignment_targets`**: Maps `specific_groups` assignments to groups (`id`, `assignment_id` → `assignments.id ON DELETE CASCADE`, `group_id` → `groups.id ON DELETE CASCADE`, `assigned_at`, `UNIQUE (assignment_id, group_id)`).
 6. **`submission_confirmations`**: Individual student confirmation records (`id`, `assignment_id` → `assignments.id ON DELETE CASCADE`, `student_id` → `users.id ON DELETE CASCADE`, `group_id` → `groups.id ON DELETE SET NULL`, `status` `'pending_confirm' | 'confirmed'`, `step1_initiated_at`, `confirmed_at`, `updated_at`, `UNIQUE (assignment_id, student_id)`).
-7. **`schema_migrations`**: Migration tracking table (`id`, `filename`, `checksum` SHA-256, `applied_at`) managed by `backend/src/db/migrate.js`.
+7. **`courses`** *(Migration `007`)*: Professor/Admin-owned courses (`id`, `code` unique, `title`, `description`, `professor_id` → `users.id ON DELETE RESTRICT`, `created_at`, `updated_at`).
+8. **`course_enrollments`** *(Migration `008`)*: Maps enrolled students to courses (`id`, `course_id` → `courses.id ON DELETE CASCADE`, `student_id` → `users.id ON DELETE CASCADE`, `enrolled_at`, `UNIQUE (course_id, student_id)`).
+9. **`group_submission_acknowledgments`** *(Migration `010`)*: Group-level submission acknowledgments recorded by a group leader (`id`, `assignment_id` → `assignments.id ON DELETE CASCADE`, `group_id` → `groups.id ON DELETE CASCADE`, `acknowledged_by` → `users.id ON DELETE RESTRICT`, `acknowledged_at`, `UNIQUE (assignment_id, group_id)`).
+10. **`schema_migrations`**: Migration tracking table (`id`, `filename`, `checksum` SHA-256, `applied_at`) managed by `backend/src/db/migrate.js`.
 
 ### ER Diagram
 
@@ -134,12 +141,19 @@ erDiagram
     users ||--o{ groups : "creates (created_by)"
     users ||--o{ group_members : "belongs to"
     groups ||--o{ group_members : "has members"
+    users ||--o{ courses : "teaches (professor_id)"
+    courses ||--o{ course_enrollments : "enrolls"
+    users ||--o{ course_enrollments : "enrolled in"
+    courses ||--o{ assignments : "scopes (course_id)"
     users ||--o{ assignments : "posts (created_by)"
     assignments ||--o{ assignment_targets : "targets"
     groups ||--o{ assignment_targets : "receives"
     assignments ||--o{ submission_confirmations : "has confirmations"
     users ||--o{ submission_confirmations : "confirms"
     groups ||--o{ submission_confirmations : "associated group"
+    assignments ||--o{ group_submission_acknowledgments : "acknowledged for"
+    groups ||--o{ group_submission_acknowledgments : "acknowledges"
+    users ||--o{ group_submission_acknowledgments : "leader acknowledges"
 
     users {
         serial id PK
@@ -176,8 +190,34 @@ erDiagram
         text onedrive_link
         varchar target_type
         int created_by FK
+        int course_id FK
         timestamptz created_at
         timestamptz updated_at
+    }
+
+    courses {
+        serial id PK
+        varchar code UK
+        varchar title
+        text description
+        int professor_id FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    course_enrollments {
+        serial id PK
+        int course_id FK
+        int student_id FK
+        timestamptz enrolled_at
+    }
+
+    group_submission_acknowledgments {
+        serial id PK
+        int assignment_id FK
+        int group_id FK
+        int acknowledged_by FK
+        timestamptz acknowledged_at
     }
 
     assignment_targets {
@@ -216,18 +256,21 @@ erDiagram
 ### Public Landing Page (`/`)
 - Serves the dark-navy/electric-blue SaaS landing page ([LandingPage.jsx](frontend/src/pages/LandingPage.jsx)) with **Login** (`/login`), **Get Started** (`/register`), and an automatic **Go to Dashboard** action for authenticated users.
 
-### Admin Workflows
-- **Analytics Overview (`/admin`)**: KPIs (`total_students_targeted`, `total_assignments`, `groups.length`, `confirmation_percentage`), On-Time/Pending/Late submission health bar, assignment completion list, and group performance.
-- **Assignment Management (`/admin/assignments`)**: Create and edit assignments targeting either `all_students` or `specific_groups` inside atomic SQL transactions.
-- **Assignment Analytics Detail (`/admin/assignments/:id`)**: Group-level progress bars and searchable/filterable student confirmation statuses.
+### Admin & Professor Workflows (`admin` role)
+- **Analytics Overview & Professor Dashboard (`/admin`)**: KPIs (`Courses Taught`, `Targeted Students`, `Total Assignments`, `Confirmation Rate` with animated `ProgressRing`), On-Time/Pending/Late submission health bar, assignment completion list, group performance, and a **Courses Taught** overview with per-course submission progress.
+- **Course Management & Enrollment (`/admin/courses`, `/admin/courses/:id`)**: Create, edit, and safely delete courses (`ON DELETE SET NULL` on linked assignments), enroll/remove students by `email` or `student_code` (rejecting non-student accounts and duplicates), create course-scoped assignments, and inspect course-level analytics (`total_enrolled_students`, `total_assignments`, `confirmed_submissions`, `pending_submissions`, `completion_percentage`).
+- **Assignment Management (`/admin/assignments`)**: Create and edit global or course-scoped assignments targeting either `all_students` or `specific_groups` inside atomic SQL transactions.
+- **Assignment Analytics Detail (`/admin/assignments/:id`)**: Group-level progress bars (with leader acknowledgment status) and searchable/filterable student confirmation statuses.
 - **Groups & Students Directories (`/admin/groups`, `/admin/students`)**: Read-only group roster monitoring and searchable student-wise completion metrics.
 
-### Student Workflows & Two-Step Submission Confirmation
-1. **Group Management (`/student/groups`)**: Students create groups (automatically inserted as `'leader'` in the same transaction) and leaders add/remove teammates by normalized `email` or `student_code` (admins cannot join groups; the creator/final leader cannot be removed).
-2. **Assignment Viewing (`/student/assignments`, `/student/assignments/:id`)**: Students see `all_students` assignments plus `specific_groups` assignments for groups they belong to (deduplicated via `EXISTS`).
-3. **Two-Step Confirmation**:
+### Student Workflows, Course Pages & Two-Step Confirmation
+1. **Student Dashboard & Course Pages (`/student`, `/student/courses/:id`)**: Students view KPIs (`ProgressRing` completion rate), enrolled courses, and individual course detail pages showing course assignments, deadlines, and confirmation statuses.
+2. **Group Management (`/student/groups`)**: Students create groups (automatically inserted as `'leader'` in the same transaction) and leaders add/remove teammates by normalized `email` or `student_code` (admins cannot join groups; the creator/final leader cannot be removed).
+3. **Assignment Viewing (`/student/assignments`, `/student/assignments/:id`)**: Students see `all_students` assignments plus `specific_groups` assignments for groups they belong to, scoped to their enrolled courses when `course_id` is set (deduplicated via `EXISTS`).
+4. **Two-Step Confirmation & Group Leader Acknowledgment**:
    - **Step 1 (`POST /api/assignments/:id/confirmation/start`)**: Records `status = 'pending_confirm'` and `step1_initiated_at = NOW()`.
    - **Step 2 (`POST /api/assignments/:id/confirmation/confirm`)**: Requires an irreversible modal confirmation in the UI, sets `status = 'confirmed'` and `confirmed_at = NOW()`, and classifies `is_late` (`confirmed_at > due_date`) server-side. Late confirmations remain allowed and cannot be reversed (`409 Conflict`).
+   - **Group Leader Acknowledgment (`POST /api/assignments/:id/groups/:groupId/acknowledge`)**: For `specific_groups` assignments, only a group `leader` can acknowledge the group submission; once acknowledged, the acknowledgment status and timestamp are reflected for all members of that group.
 
 ### Multi-Group Analytics Deduplication
 - A student belonging to multiple targeted groups on the same assignment is counted **once** in overview, assignment, and student analytics by using `UNION` CTEs on `(assignment_id, student_id)` rather than `UNION ALL`.
@@ -308,17 +351,32 @@ Base URL: `/api` (via Nginx proxy on `http://localhost:5173/api` or directly on 
 
 </details>
 
+### Courses (`/api/courses`)
+
+| Method | Route | Auth / Role | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/courses` | `admin` | Creates a course owned by the authenticated professor/admin (`201`) |
+| `GET` | `/api/courses` | Authenticated | Admin: courses taught; Student: enrolled courses (`200`) |
+| `GET` | `/api/courses/:id` | Authenticated | Course details, assignments, and (for admin) enrolled students (`200`) |
+| `PATCH` | `/api/courses/:id` | `admin` | Updates course `code`, `title`, or `description` (`200`) |
+| `DELETE` | `/api/courses/:id` | `admin` | Deletes course (`assignments.course_id` set to `NULL`) (`200`) |
+| `GET` | `/api/courses/:id/students` | `admin` | Lists students enrolled in the course (`200`) |
+| `POST` | `/api/courses/:id/students` | `admin` | Enrolls a student by `email` or `student_code` (`201`) |
+| `DELETE` | `/api/courses/:id/students/:studentId` | `admin` | Removes a student from the course (`200`) |
+| `GET` | `/api/courses/:id/analytics` | `admin` | Course enrollment, assignment, and submission completion stats (`200`) |
+
 ### Assignments & Submissions (`/api/assignments`)
 
 | Method | Route | Auth / Role | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/assignments` | `admin` | Creates assignment (`all_students` or `specific_groups`) (`201`) |
-| `GET` | `/api/assignments` | Authenticated | Admin: all; Student: applicable assignments (`200`) |
+| `POST` | `/api/assignments` | `admin` | Creates assignment (`all_students` or `specific_groups`, optional `course_id`) (`201`) |
+| `GET` | `/api/assignments` | Authenticated | Admin: all; Student: applicable & enrolled-course assignments (`200`) |
 | `GET` | `/api/assignments/:id` | Authenticated | Assignment details subject to visibility (`200`) |
 | `PATCH` | `/api/assignments/:id` | `admin` | Updates fields & syncs `assignment_targets` (`200`) |
 | `POST` | `/api/assignments/:id/confirmation/start` | `student` | Step 1: initiates confirmation (`201` / `200`) |
 | `POST` | `/api/assignments/:id/confirmation/confirm` | `student` | Step 2: finalizes confirmation & computes `is_late` (`200`) |
 | `GET` | `/api/assignments/:id/confirmation` | `student` | Returns confirmation state & `group_progress` (`200`) |
+| `POST` | `/api/assignments/:id/groups/:groupId/acknowledge` | `student` (Leader) | Leader-only group submission acknowledgment (`201`) |
 
 <details>
 <summary>Assignment & Confirmation Request / Response Examples</summary>
@@ -483,15 +541,18 @@ npm run build --prefix frontend
 # Backend integration test suites (run against local PostgreSQL on port 5433)
 node backend/tests/test_assignments.mjs
 node backend/tests/test_submissions_analytics.mjs
+node backend/tests/test_courses.mjs
+node backend/tests/test_group_acknowledgments.mjs
 ```
 
 ### Verified Results
 
-- **Frontend Production Build (`npm run build --prefix frontend`):** Passed (`2306` modules transformed, `dist/index.html`, `dist/assets/*.css`, `dist/assets/*.js`).
-- **Assignment Management Suite (`backend/tests/test_assignments.mjs`):** 24/24 test cases passed (creation, targeting, updates, rollback, SQLi, role checks).
-- **Auth, Group & Student Workflow Suites:** Verified registration/login/logout, JWT expiry, rate limiting, HttpOnly cookies, group leader rules, concurrent member/confirmation handling, and two-step submission confirmation.
-- **Live Browser E2E & Responsive QA:** Verified Admin and Student portals across `1440px`, `768px`, and `375px` viewports, Dark/Light mode persistence, `Ctrl+K` / `Cmd+K` Command Palette role isolation, `prefers-reduced-motion: reduce`, and `0` console/page/network errors.
-- **Isolation in `test_submissions_analytics.mjs`:** Uses baseline-relative assertions captured before test setup, so it runs repeatably without requiring an empty `users` table and preserves existing user records.
+- **Frontend Production Build (`npm run build --prefix frontend`):** Passed (`2314` modules transformed, built in `24.07s` with `dist/index.html`, `dist/assets/*.css`, `dist/assets/*.js`).
+- **Assignment Management Suite (`backend/tests/test_assignments.mjs`):** 24/24 test cases passed (`ALL_24_ASSIGNMENT_TESTS_PASSED`).
+- **Submission & Analytics Suite (`backend/tests/test_submissions_analytics.mjs`):** Passed (`ALL_SUBMISSION_AND_ANALYTICS_TESTS_PASSED`) using baseline-relative assertions so it runs repeatably without requiring an empty `users` table.
+- **Course Management & Enrollment Suite (`backend/tests/test_courses.mjs`):** 6/6 test groups passed (`ALL_COURSE_TESTS_PASSED`: creation, duplicate check, enrollment by email/student_code, isolation, course analytics, update, and `ON DELETE SET NULL` delete safety).
+- **Group Leader Acknowledgment Suite (`backend/tests/test_group_acknowledgments.mjs`):** 7/7 test cases passed (`ALL_GROUP_ACKNOWLEDGMENT_TESTS_PASSED`: non-leader rejection, non-member rejection, non-group rejection, leader acknowledgment & duplicate prevention, member visibility, analytics update, and individual confirmation preservation).
+- **Live Browser E2E & Responsive QA (Local Docker):** Verified Admin/Professor and Student portals across `1440px`, `768px`, and `375px` viewports, Dark/Light `ThemeToggle` switch, `ProgressRing`, `ProgressBar`, `AnimatedNumber`, `SearchInput`, `FloatingQuickActions` keyboard navigation, `prefers-reduced-motion: reduce`, and `0` post-login console/API errors.
 
 ---
 

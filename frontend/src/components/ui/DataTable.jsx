@@ -22,11 +22,11 @@ export default function DataTable({
   }
 
   return (
-    <div className="bg-surface rounded-xl border border-border-subtle shadow-[0_1px_2px_rgba(0,0,0,0.04)] overflow-hidden">
+    <div className="bg-surface rounded-xl border border-border-subtle shadow-[0_4px_20px_-4px_rgba(2,6,23,0.4)] overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-border-subtle bg-muted/60">
+            <tr className="border-b border-border-subtle bg-elevated/60">
               {columns.map((col) => (
                 <th
                   key={col.key}

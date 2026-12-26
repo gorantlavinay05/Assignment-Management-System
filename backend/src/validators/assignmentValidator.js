@@ -90,12 +90,24 @@ const validateGroupIds = (groupIds) => {
   return parsedIds;
 };
 
+const validateCourseId = (rawCourseId) => {
+  if (rawCourseId === undefined || rawCourseId === null || rawCourseId === '') {
+    return null;
+  }
+  const num = Number(rawCourseId);
+  if (!Number.isInteger(num) || num <= 0) {
+    throw new AppError('course_id must be a positive integer', 400);
+  }
+  return num;
+};
+
 export const validateCreateAssignmentInput = (body = {}) => {
   const title = validateTitle(body.title);
   const description = validateDescription(body.description);
   const due_date = validateDueDate(body.due_date);
   const onedrive_link = validateOneDriveLink(body.onedrive_link);
   const target_type = validateTargetType(body.target_type);
+  const course_id = validateCourseId(body.course_id);
 
   let group_ids = [];
   if (target_type === 'specific_groups') {
@@ -118,6 +130,7 @@ export const validateCreateAssignmentInput = (body = {}) => {
     onedrive_link,
     target_type,
     group_ids,
+    course_id,
   };
 };
 
@@ -138,6 +151,9 @@ export const validateUpdateAssignmentInput = (body = {}) => {
   }
   if (body.target_type !== undefined) {
     updates.target_type = validateTargetType(body.target_type);
+  }
+  if (body.course_id !== undefined) {
+    updates.course_id = validateCourseId(body.course_id);
   }
   if (body.group_ids !== undefined) {
     if (updates.target_type === 'all_students') {

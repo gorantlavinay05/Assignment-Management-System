@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Calendar, ClipboardList, Search, Users } from 'lucide-react';
+import { ArrowRight, Calendar, ClipboardList, Users } from 'lucide-react';
 import { TARGET_TYPE_LABELS } from '../../utils/constants.js';
 import {
   formatDateTime,
@@ -12,7 +12,7 @@ import {
   Badge,
   Button,
   EmptyState,
-  Input,
+  SearchInput,
   Select,
   Skeleton,
 } from '../../components/ui/index.js';
@@ -131,22 +131,15 @@ export default function StudentAssignmentsPage() {
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
-          <div className="relative sm:w-64">
-            <Search
-              className="w-4 h-4 text-ink-muted absolute left-3 top-3 pointer-events-none"
-              aria-hidden="true"
-            />
-            <Input
-              aria-label="Search assignments"
-              placeholder="Search assignments..."
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setPage(1);
-              }}
-              className="pl-9"
-            />
-          </div>
+          <SearchInput
+            aria-label="Search assignments"
+            placeholder="Search assignments..."
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setPage(1);
+            }}
+          />
           <Select
             aria-label="Sort assignments by due date"
             value={sortOrder}
